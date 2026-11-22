@@ -2,7 +2,7 @@ import { APP_PASSWORD, IS_CONFIGURED } from './config.js';
 import {
   durationMinutes, formatHM, parisDateFr, parisTime, parisMonthKey,
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
-  parisDateKey, weekDays, weekSummary,
+  parisDateKey, weekDays, weekSummary, roundToHalfHour,
 } from './logic.js';
 import { downloadMonthExcel } from './export.js';
 
@@ -228,14 +228,22 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
+  if (state.openShift && new Date() <= new Date(state.openShift.start_at)) {
+    // Arrivée arrondie à la demi-heure suivante : le départ tomberait avant l'arrivée.
+    openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
+    $('#shift-error').textContent = 'Tu viens de pointer ton arrivée : corrige les heures ou supprime ce service.';
+    $('#shift-error').hidden = false;
+    return;
+  }
   btn.disabled = true;
   await safely(async () => {
     if (state.openShift) {
       await db.clockOut(state.openShift.id, actorName());
       toast('Bonne soirée !');
     } else {
-      await db.clockIn(state.me.id, actorName());
-      toast('Bon service !');
+      const startAt = roundToHalfHour(new Date()).toISOString();
+      await db.clockIn(state.me.id, actorName(), startAt);
+      toast(`Arrivée notée à ${parisTime(startAt)}. Bon service !`);
     }
   });
   await renderers.me();
@@ -320,7 +328,9 @@ $('#shift-delete').addEventListener('click', () => {
 
 // ---------- Récap ----------
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-back]')) show(state.me ? 'me' : 'who');
+  if (!e.target.closest('[data-back]')) return;
+  history.replaceState(null, '', location.pathname);
+  show(state.me ? 'me' : 'who');
 });
 
 // loadedKey = mois réellement chargé (null pendant un chargement ou après une erreur).
@@ -443,8 +453,11 @@ async function start() {
   await safely(async () => { state.employees = await db.listEmployees(); });
   const meId = store.get(K_ME);
   state.me = state.employees.find((e) => e.id === meId) || null;
+  if (location.hash === '#recap') return show('recap');
   return show(state.me ? 'me' : 'who');
 }
+
+window.addEventListener('hashchange', () => { if (location.hash === '#recap') start(); });
 
 $('#demo-banner').hidden = IS_CONFIGURED;
 start();

@@ -47,9 +47,9 @@ export async function getOpenShift(employeeId) {
   return rows[0] || null;
 }
 
-export async function clockIn(employeeId, actorName) {
+export async function clockIn(employeeId, actorName, startAt = new Date().toISOString()) {
   if (await getOpenShift(employeeId)) throw new Error('Tu as déjà un service en cours.');
-  const shift = check(await sb.from('shifts').insert({ employee_id: employeeId, start_at: new Date().toISOString() }).select(SHIFT_COLS).single());
+  const shift = check(await sb.from('shifts').insert({ employee_id: employeeId, start_at: startAt }).select(SHIFT_COLS).single());
   await log(actorName, 'arrivée', shift.id, { employee_id: employeeId, after: shift });
   return shift;
 }

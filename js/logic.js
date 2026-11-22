@@ -161,3 +161,9 @@ export function weekSummary(shifts, dayKeys) {
     count,
   };
 }
+
+/** Arrondit à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30). */
+export function roundToHalfHour(date) {
+  const step = 30 * 60000;
+  return new Date(Math.round(date.getTime() / step) * step);
+}

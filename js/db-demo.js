@@ -46,10 +46,10 @@ export async function getOpenShift(employeeId) {
   await simulate('getOpenShift');
   return clone(load().shifts.find((s) => s.employee_id === employeeId && !s.end_at) || null);
 }
-export async function clockIn(employeeId, actorName) {
+export async function clockIn(employeeId, actorName, startAt = new Date().toISOString()) {
   await simulate('clockIn');
   if (await getOpenShift(employeeId)) throw new Error('Tu as déjà un service en cours.');
-  const s = { id: uid(), employee_id: employeeId, start_at: new Date().toISOString(), end_at: null };
+  const s = { id: uid(), employee_id: employeeId, start_at: startAt, end_at: null };
   load().shifts.push(s); log(actorName, 'arrivée', s.id, { employee_id: employeeId, after: clone(s) }); save();
   return clone(s);
 }

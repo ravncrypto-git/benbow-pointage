@@ -129,3 +129,15 @@ test('weekSummary', () => {
   assert.equal(w.totalMinutes, 600);
   assert.equal(w.count, 2);       // services terminés
 });
+
+import { roundToHalfHour } from '../js/logic.js';
+
+test('roundToHalfHour : à la demi-heure la plus proche', () => {
+  const r = (iso) => roundToHalfHour(new Date(iso)).toISOString();
+  assert.equal(r('2026-11-22T17:14:59Z'), '2026-11-22T17:00:00.000Z'); // 18h14 -> 18h00
+  assert.equal(r('2026-11-22T17:15:00Z'), '2026-11-22T17:30:00.000Z'); // 18h15 -> 18h30
+  assert.equal(r('2026-11-22T17:44:00Z'), '2026-11-22T17:30:00.000Z'); // 18h44 -> 18h30
+  assert.equal(r('2026-11-22T17:46:00Z'), '2026-11-22T18:00:00.000Z'); // 18h46 -> 19h00
+  assert.equal(r('2026-11-22T22:50:00Z'), '2026-11-22T23:00:00.000Z'); // 23h50 -> minuit
+  assert.equal(r('2026-11-22T17:30:00Z'), '2026-11-22T17:30:00.000Z');
+});

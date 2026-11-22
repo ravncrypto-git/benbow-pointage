@@ -100,27 +100,46 @@ $('#who-list').addEventListener('click', (e) => {
   const btn = e.target.closest('.who-btn');
   if (!btn) return;
   state.me = state.employees.find((x) => x.id === btn.dataset.id);
+  state.openShift = null;
+  state.myShifts = [];
   store.set(K_ME, state.me.id);
   show('me');
 });
 
 // ---------- Page employé ----------
+let meLoad = 0;          // jeton : ignore les réponses d'un chargement dépassé
+let meStatus = 'loading'; // 'loading' | 'ready' | 'error'
 renderers.me = async () => {
   if (!state.me) return show('who');
-  $('#me-name').textContent = `Salut ${state.me.name} 👋`;
-  await safely(async () => {
-    const [open, month] = await Promise.all([db.getOpenShift(state.me.id), loadMonthShifts(currentMonthKey())]);
+  const token = ++meLoad;
+  const me = state.me;
+  $('#me-name').textContent = `Salut ${me.name} 👋`;
+  meStatus = 'loading';
+  paintMe();
+  try {
+    const [open, month] = await Promise.all([db.getOpenShift(me.id), loadMonthShifts(currentMonthKey())]);
+    if (token !== meLoad) return;
     state.openShift = open;
-    state.myShifts = month.filter((s) => s.employee_id === state.me.id);
-  });
+    state.myShifts = month.filter((s) => s.employee_id === me.id);
+    meStatus = 'ready';
+  } catch (e) {
+    if (token !== meLoad) return;
+    state.openShift = null;
+    state.myShifts = [];
+    meStatus = 'error';
+    toast(e.message);
+  }
   paintMe();
 };
 
 function paintMe() {
   const btn = $('#clock-btn');
   const open = state.openShift;
-  btn.textContent = open ? 'Je pars' : "J'arrive";
-  btn.classList.toggle('stop', !!open);
+  const ready = meStatus === 'ready';
+  btn.disabled = meStatus === 'loading';
+  btn.textContent = meStatus === 'loading' ? '…' : meStatus === 'error' ? 'Réessayer' : open ? 'Je pars' : "J'arrive";
+  btn.classList.toggle('stop', ready && !!open);
+  $('#add-shift').disabled = !ready;
   $('#clock-sub').textContent = open ? `Arrivé le ${parisDateFr(open.start_at)} à ${parisTime(open.start_at)}` : '';
 
   const forgotten = open && isForgottenOpen(open);
@@ -152,6 +171,15 @@ $('#switch-btn').addEventListener('click', () => {
 $('#clock-btn').addEventListener('click', async () => {
   const btn = $('#clock-btn');
   if (btn.disabled) return;
+  if (meStatus === 'error') return renderers.me();
+  if (meStatus !== 'ready') return;
+  if (state.openShift && isForgottenOpen(state.openShift)) {
+    // Service oublié depuis longtemps : on demande la vraie heure de départ plutôt que « maintenant ».
+    openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
+    $('#shift-error').textContent = "Indique l'heure à laquelle tu es vraiment parti.";
+    $('#shift-error').hidden = false;
+    return;
+  }
   btn.disabled = true;
   await safely(async () => {
     if (state.openShift) {
@@ -163,7 +191,6 @@ $('#clock-btn').addEventListener('click', async () => {
     }
   });
   await renderers.me();
-  btn.disabled = false;
 });
 
 $('#me-shifts').addEventListener('click', (e) => {
@@ -191,32 +218,56 @@ function openShiftDialog({ shift = null, employeeId, onDone = () => renderers.me
 
 $('#shift-cancel').addEventListener('click', () => $('#shift-dialog').close());
 
-$('#shift-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const values = { start_at: fromLocalInput($('#shift-start').value), end_at: fromLocalInput($('#shift-end').value) };
-  const err = validateShift(values);
-  if (err) { $('#shift-error').textContent = err; $('#shift-error').hidden = false; return; }
-  const { shift, employeeId, onDone } = dialogCtx;
-  try {
-    if (shift) await db.updateShift(shift.id, values, actorName());
-    else await db.createShift(employeeId, values.start_at, values.end_at, actorName());
-  } catch (ex) {
-    $('#shift-error').textContent = ex.message;
-    $('#shift-error').hidden = false;
-    return;
+function showShiftError(msg) {
+  $('#shift-error').textContent = msg;
+  $('#shift-error').hidden = false;
+}
+
+let dialogBusy = false;
+/** Empêche le double appui : un seul envoi à la fois depuis le formulaire. */
+async function dialogAction(fn) {
+  if (dialogBusy) return;
+  dialogBusy = true;
+  const buttons = document.querySelectorAll('#shift-form button');
+  buttons.forEach((b) => { b.disabled = true; });
+  try { await fn(); } finally {
+    dialogBusy = false;
+    buttons.forEach((b) => { b.disabled = false; });
   }
-  $('#shift-dialog').close();
-  toast('Enregistré ✔');
-  onDone();
+}
+
+$('#shift-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  dialogAction(async () => {
+    const values = { start_at: fromLocalInput($('#shift-start').value), end_at: fromLocalInput($('#shift-end').value) };
+    const err = validateShift(values);
+    if (err) return showShiftError(err);
+    const { shift, employeeId, onDone } = dialogCtx;
+    try {
+      if (shift) await db.updateShift(shift.id, values, actorName());
+      else await db.createShift(employeeId, values.start_at, values.end_at, actorName());
+    } catch (ex) {
+      return showShiftError(ex.message);
+    }
+    $('#shift-dialog').close();
+    toast('Enregistré ✔');
+    onDone();
+  });
 });
 
-$('#shift-delete').addEventListener('click', async () => {
+$('#shift-delete').addEventListener('click', () => {
   const { shift, onDone } = dialogCtx;
   if (!shift || !confirm('Supprimer ce service ?')) return;
-  await safely(() => db.deleteShift(shift.id, actorName()));
-  $('#shift-dialog').close();
-  toast('Service supprimé');
-  onDone();
+  dialogAction(async () => {
+    try {
+      await db.deleteShift(shift.id, actorName());
+    } catch (ex) {
+      return showShiftError(ex.message);
+    }
+    $('#shift-dialog').close();
+    toast('Service supprimé');
+    onDone();
+  });
 });
 
 // ---------- Récap ----------
@@ -224,16 +275,29 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-back]')) show(state.me ? 'me' : 'who');
 });
 
-const recap = { monthKey: currentMonthKey(), employees: [], shifts: [] };
+// loadedKey = mois réellement chargé (null pendant un chargement ou après une erreur).
+const recap = { monthKey: currentMonthKey(), loadedKey: null, employees: [], shifts: [], req: 0 };
 
 renderers.recap = async () => {
-  $('#recap-month').value = recap.monthKey;
+  const token = ++recap.req;
+  const monthKey = recap.monthKey;
+  recap.loadedKey = null;
+  $('#recap-download').disabled = true;
+  $('#recap-month').value = monthKey;
   $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Chargement…</td></tr>';
-  await safely(async () => {
-    const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadMonthShifts(recap.monthKey)]);
+  try {
+    const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadMonthShifts(monthKey)]);
+    if (token !== recap.req) return;
     recap.employees = emps;
     recap.shifts = shifts;
-  });
+    recap.loadedKey = monthKey;
+  } catch (e) {
+    if (token !== recap.req) return;
+    toast(e.message);
+    $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Impossible de charger ce mois. Réessaie.</td></tr>';
+    return;
+  }
+  $('#recap-download').disabled = false;
   const rows = buildExportSheets(recap.employees, recap.shifts, recap.monthKey)[0].rows.slice(1);
   const colorOf = Object.fromEntries(recap.employees.map((e) => [e.name, e.color]));
   $('#recap-body').innerHTML = rows.length
@@ -250,8 +314,9 @@ $('#recap-month').addEventListener('change', (e) => {
 });
 
 $('#recap-download').addEventListener('click', () => {
+  if (!recap.loadedKey) return;
   if (!window.XLSX) { toast("L'outil Excel n'est pas encore chargé, réessaie."); return; }
-  downloadMonthExcel(recap.employees, recap.shifts, recap.monthKey);
+  downloadMonthExcel(recap.employees, recap.shifts, recap.loadedKey);
 });
 
 // ---------- Gérer les employés ----------
@@ -288,8 +353,11 @@ $('#emp-list').addEventListener('click', async (e) => {
 $('#emp-add').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('#emp-add-name').value.trim();
-  if (!name) return;
+  const submit = $('#emp-add button[type=submit]');
+  if (!name || submit.disabled) return;
+  submit.disabled = true;
   const done = await safely(() => db.addEmployee(name, $('#emp-add-color').value));
+  submit.disabled = false;
   if (done) { $('#emp-add-name').value = ''; toast(`${name} ajouté·e ✔`); renderers.employees(); }
 });
 

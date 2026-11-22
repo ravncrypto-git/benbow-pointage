@@ -24,41 +24,50 @@ function find(id) {
 }
 
 export async function listEmployees({ includeArchived = false } = {}) {
+  await simulate('listEmployees');
   return clone(load().employees.filter((e) => includeArchived || !e.archived));
 }
 export async function addEmployee(name, color) {
+  await simulate('addEmployee');
   const e = { id: uid(), name, color, archived: false, created_at: Date.now() };
   load().employees.push(e); save(); return clone(e);
 }
 export async function updateEmployee(id, patch) {
+  await simulate('updateEmployee');
   const e = load().employees.find((x) => x.id === id);
   Object.assign(e, patch); save(); return clone(e);
 }
 export async function listShifts({ from, to }) {
+  await simulate('listShifts');
   return clone(load().shifts.filter((s) => s.start_at >= from && s.start_at < to)
     .sort((a, b) => a.start_at.localeCompare(b.start_at)));
 }
 export async function getOpenShift(employeeId) {
+  await simulate('getOpenShift');
   return clone(load().shifts.find((s) => s.employee_id === employeeId && !s.end_at) || null);
 }
 export async function clockIn(employeeId, actorName) {
+  await simulate('clockIn');
   if (await getOpenShift(employeeId)) throw new Error('Tu as déjà un service en cours.');
   const s = { id: uid(), employee_id: employeeId, start_at: new Date().toISOString(), end_at: null };
   load().shifts.push(s); log(actorName, 'arrivée', s.id, { employee_id: employeeId, after: clone(s) }); save();
   return clone(s);
 }
 export async function clockOut(shiftId, actorName) {
+  await simulate('clockOut');
   const s = find(shiftId); s.end_at = new Date().toISOString();
   log(actorName, 'départ', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
   return clone(s);
 }
 export async function createShift(employeeId, start_at, end_at, actorName) {
+  await simulate('createShift');
   if (!end_at && (await getOpenShift(employeeId))) throw new Error('Tu as déjà un service en cours.');
   const s = { id: uid(), employee_id: employeeId, start_at, end_at };
   load().shifts.push(s); log(actorName, 'ajout', s.id, { employee_id: employeeId, after: clone(s) }); save();
   return clone(s);
 }
 export async function updateShift(id, { start_at, end_at }, actorName) {
+  await simulate('updateShift');
   const s = find(id); const before = clone(s);
   if (!end_at && load().shifts.some((x) => x.id !== id && x.employee_id === s.employee_id && !x.end_at)) {
     throw new Error('Tu as déjà un service en cours.');
@@ -68,10 +77,22 @@ export async function updateShift(id, { start_at, end_at }, actorName) {
   return clone(s);
 }
 export async function deleteShift(id, actorName) {
+  await simulate('deleteShift');
   const before = clone(find(id));
   mem.shifts = mem.shifts.filter((x) => x.id !== id);
   log(actorName, 'suppression', id, { employee_id: before.employee_id, before }); save();
 }
 export async function listHistory(limit = 100) {
+  await simulate('listHistory');
   return clone(load().history.slice().reverse().slice(0, limit));
+}
+
+// ---- Simulation réseau (tests) : localStorage 'benbow.demo.sim' = {"latency":800,"fail":["deleteShift"]} ----
+function simConfig() {
+  try { return JSON.parse(localStorage.getItem('benbow.demo.sim')) || {}; } catch { return {}; }
+}
+async function simulate(name) {
+  const { latency = 0, fail = [] } = simConfig();
+  if (latency) await new Promise((r) => setTimeout(r, latency));
+  if (fail.includes(name)) throw new Error('Oups, problème de connexion. Réessaie dans un instant.');
 }

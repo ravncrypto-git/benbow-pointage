@@ -1,0 +1,82 @@
+// Logique pure : aucun accès réseau ni DOM. Testée avec `npm test`.
+
+const TZ = 'Europe/Paris';
+const FORGOTTEN_MINUTES = 16 * 60;
+const MAX_MINUTES = 24 * 60;
+
+const dateFmt = new Intl.DateTimeFormat('fr-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const timeFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** Durée en minutes (arrondie), ou null si le service est en cours. */
+export function durationMinutes(shift) {
+  if (!shift.end_at) return null;
+  return Math.round((new Date(shift.end_at) - new Date(shift.start_at)) / 60000);
+}
+
+export function formatHM(minutes) {
+  const m = Math.max(0, Math.round(minutes));
+  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+}
+
+export function toDecimalHours(minutes) {
+  return Math.round((minutes / 60) * 100) / 100;
+}
+
+/** "AAAA-MM-JJ" à Paris. */
+export function parisDateKey(iso) {
+  return dateFmt.format(new Date(iso));
+}
+
+/** "AAAA-MM" à Paris. */
+export function parisMonthKey(iso) {
+  return parisDateKey(iso).slice(0, 7);
+}
+
+/** "HH:MM" à Paris. */
+export function parisTime(iso) {
+  return timeFmt.format(new Date(iso));
+}
+
+/** "JJ/MM/AAAA" à Paris. */
+export function parisDateFr(iso) {
+  const [y, m, d] = parisDateKey(iso).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Services dont l'arrivée tombe dans le mois (heure de Paris), triés par arrivée. */
+export function shiftsInMonth(shifts, monthKey) {
+  return shifts
+    .filter((s) => parisMonthKey(s.start_at) === monthKey)
+    .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+}
+
+/** Map employee_id -> { count, minutes } pour les services terminés du mois. */
+export function monthTotals(shifts, monthKey) {
+  const totals = new Map();
+  for (const s of shiftsInMonth(shifts, monthKey)) {
+    const d = durationMinutes(s);
+    if (d === null) continue;
+    const t = totals.get(s.employee_id) || { count: 0, minutes: 0 };
+    t.count += 1;
+    t.minutes += d;
+    totals.set(s.employee_id, t);
+  }
+  return totals;
+}
+
+/** Service resté ouvert depuis plus de 16 h. */
+export function isForgottenOpen(shift, now = new Date()) {
+  if (shift.end_at) return false;
+  return (now - new Date(shift.start_at)) / 60000 > FORGOTTEN_MINUTES;
+}
+
+/** Message d'erreur en français, ou null si le service est valide. */
+export function validateShift({ start_at, end_at }) {
+  if (!start_at || isNaN(new Date(start_at))) return "Il faut une heure d'arrivée.";
+  if (!end_at) return null;
+  if (isNaN(new Date(end_at))) return "L'heure de départ n'est pas valide.";
+  const minutes = (new Date(end_at) - new Date(start_at)) / 60000;
+  if (minutes <= 0) return "Le départ doit être après l'arrivée.";
+  if (minutes > MAX_MINUTES) return 'Un service ne peut pas dépasser 24 h.';
+  return null;
+}

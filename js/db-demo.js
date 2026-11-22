@@ -96,3 +96,9 @@ async function simulate(name) {
   if (latency) await new Promise((r) => setTimeout(r, latency));
   if (fail.includes(name)) throw new Error('Oups, problème de connexion. Réessaie dans un instant.');
 }
+
+export async function clearHistory(actorName) {
+  await simulate('clearHistory');
+  load().history = [];
+  log(actorName, 'vidage', null, null); save();
+}

@@ -442,10 +442,20 @@ renderers.history = async () => {
         const who = nameOf[h.details?.employee_id] || '?';
         const when = ref ? ` (service du ${parisDateFr(ref.start_at).slice(0, 5)})` : '';
         const at = `${parisDateFr(h.created_at)} à ${parisTime(h.created_at)}`;
-        return `<li>${escapeHtml(h.actor_name)} ${ACTION_LABEL[h.action] || h.action} ${escapeHtml(who)}${when}<time>${at}</time></li>`;
+        if (h.action === 'vidage') return `<li>${escapeHtml(h.actor_name)} a vidé l'historique<time>${at}</time></li>`;
+        return `<li>${escapeHtml(h.actor_name)} ${escapeHtml(ACTION_LABEL[h.action] || h.action)} ${escapeHtml(who)}${when}<time>${at}</time></li>`;
       }).join('')
     : '<li class="muted">Rien pour l\'instant.</li>';
 };
+
+$('#history-clear').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (btn.disabled || !confirm("Vider tout l'historique ? Les heures pointées ne sont pas touchées.")) return;
+  btn.disabled = true;
+  const done = await safely(async () => { await db.clearHistory(actorName()); return true; });
+  btn.disabled = false;
+  if (done) { toast('Historique vidé'); renderers.history(); }
+});
 
 // ---------- Démarrage ----------
 async function start() {

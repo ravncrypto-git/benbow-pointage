@@ -83,3 +83,8 @@ export async function deleteShift(id, actorName) {
 export async function listHistory(limit = 100) {
   return check(await sb.from('history').select('id,actor_name,action,shift_id,details,created_at').order('created_at', { ascending: false }).limit(limit));
 }
+
+export async function clearHistory(actorName) {
+  check(await sb.from('history').delete().not('id', 'is', null));
+  await log(actorName, 'vidage', null, null);
+}

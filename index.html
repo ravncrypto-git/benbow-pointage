@@ -60,6 +60,46 @@
 
       <button class="link" data-go="recap">Récap du mois →</button>
     </section>
+
+    <!-- Récap (patron) -->
+    <section data-screen="recap" hidden>
+      <button class="link" data-back>← Retour</button>
+      <h1 class="title">Récap</h1>
+      <input id="recap-month" type="month">
+      <div class="card">
+        <table>
+          <thead><tr><th>Employé</th><th class="num">Services</th><th class="num">Heures</th></tr></thead>
+          <tbody id="recap-body"></tbody>
+        </table>
+      </div>
+      <button id="recap-download" class="btn primary">Télécharger Excel</button>
+      <div class="row between">
+        <button class="link" data-go="employees">Gérer les employés</button>
+        <button class="link" data-go="history">Historique</button>
+      </div>
+    </section>
+
+    <!-- Gérer les employés -->
+    <section data-screen="employees" hidden>
+      <button class="link" data-go="recap">← Récap</button>
+      <h1 class="title">Employés</h1>
+      <div id="emp-list" class="card"></div>
+      <form id="emp-add" class="card stack">
+        <strong>Ajouter quelqu'un</strong>
+        <div class="row gap">
+          <input id="emp-add-name" type="text" placeholder="Prénom" required style="flex:3">
+          <input id="emp-add-color" type="color" value="#0EA5E9" style="flex:none;width:52px;height:48px;padding:3px">
+        </div>
+        <button class="btn primary" type="submit">Ajouter</button>
+      </form>
+    </section>
+
+    <!-- Historique -->
+    <section data-screen="history" hidden>
+      <button class="link" data-go="recap">← Récap</button>
+      <h1 class="title">Historique</h1>
+      <ul id="history-list" class="history card"></ul>
+    </section>
   </main>
 
   <!-- Formulaire d'un service -->

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F1A17">
+  <title>Benbow · Pointage</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍺</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="demo-banner" class="demo-banner" hidden>Mode démo : les données restent sur cet appareil.</div>
+
+  <main class="app">
+    <!-- Mot de passe -->
+    <section data-screen="password" hidden>
+      <div class="center">
+        <div class="logo">🍺</div>
+        <h1>Benbow</h1>
+        <form id="pw-form" class="stack">
+          <input id="pw-input" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+          <button class="btn primary" type="submit">Entrer</button>
+          <p id="pw-error" class="error" hidden>Mauvais mot de passe 🙂</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Qui suis-je ? -->
+    <section data-screen="who" hidden>
+      <h1 class="title">Qui suis-je ?</h1>
+      <div id="who-list" class="who-list"></div>
+      <button class="link" data-go="recap">Récap du mois →</button>
+    </section>
+
+    <!-- Page employé -->
+    <section data-screen="me" hidden>
+      <header class="me-head">
+        <h1 id="me-name" class="title"></h1>
+        <button id="switch-btn" class="chip">Pas toi ? Changer</button>
+      </header>
+
+      <div id="forgot-banner" class="banner" hidden>
+        <span id="forgot-text"></span>
+        <button id="forgot-fix" class="chip">Corriger</button>
+      </div>
+
+      <button id="clock-btn" class="big-btn"></button>
+      <p id="clock-sub" class="muted center-text"></p>
+
+      <div class="card">
+        <div class="row between">
+          <span class="muted">Ce mois-ci</span>
+          <strong id="me-total">0h00</strong>
+        </div>
+        <ul id="me-shifts" class="shift-list"></ul>
+        <button id="add-shift" class="link">+ J'ai oublié de pointer</button>
+      </div>
+
+      <button class="link" data-go="recap">Récap du mois →</button>
+    </section>
+  </main>
+
+  <!-- Formulaire d'un service -->
+  <dialog id="shift-dialog">
+    <form id="shift-form" method="dialog" class="stack">
+      <h2 id="shift-title"></h2>
+      <label>Arrivée <input id="shift-start" type="datetime-local" required></label>
+      <label>Départ <input id="shift-end" type="datetime-local"></label>
+      <p class="muted small">Laisse « Départ » vide si tu es encore là.</p>
+      <p id="shift-error" class="error" hidden></p>
+      <div class="row gap">
+        <button type="button" id="shift-cancel" class="btn">Annuler</button>
+        <button type="submit" class="btn primary">Enregistrer</button>
+      </div>
+      <button type="button" id="shift-delete" class="link danger">Supprimer ce service</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

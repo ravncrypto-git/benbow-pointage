@@ -1,0 +1,77 @@
+// Mode démo : même interface que db.js, données dans le localStorage du navigateur.
+const KEY = 'benbow.demo';
+const COLORS = [['Victor', '#3B82F6'], ['Josh', '#F97316'], ['Eliot', '#22C55E'], ['Noé', '#8B5CF6'], ['Geraldine', '#EC4899']];
+let mem = null;
+
+function load() {
+  if (mem) return mem;
+  try { mem = JSON.parse(localStorage.getItem(KEY)); } catch { mem = null; }
+  if (!mem) {
+    mem = { employees: COLORS.map(([name, color], i) => ({ id: `e${i + 1}`, name, color, archived: false, created_at: i })), shifts: [], history: [] };
+  }
+  return mem;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* mémoire seule */ } }
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clone = (x) => JSON.parse(JSON.stringify(x));
+function log(actor_name, action, shift_id, details) {
+  load().history.push({ id: uid(), actor_name, action, shift_id, details, created_at: new Date().toISOString() });
+}
+function find(id) {
+  const s = load().shifts.find((x) => x.id === id);
+  if (!s) throw new Error('Service introuvable.');
+  return s;
+}
+
+export async function listEmployees({ includeArchived = false } = {}) {
+  return clone(load().employees.filter((e) => includeArchived || !e.archived));
+}
+export async function addEmployee(name, color) {
+  const e = { id: uid(), name, color, archived: false, created_at: Date.now() };
+  load().employees.push(e); save(); return clone(e);
+}
+export async function updateEmployee(id, patch) {
+  const e = load().employees.find((x) => x.id === id);
+  Object.assign(e, patch); save(); return clone(e);
+}
+export async function listShifts({ from, to }) {
+  return clone(load().shifts.filter((s) => s.start_at >= from && s.start_at < to)
+    .sort((a, b) => a.start_at.localeCompare(b.start_at)));
+}
+export async function getOpenShift(employeeId) {
+  return clone(load().shifts.find((s) => s.employee_id === employeeId && !s.end_at) || null);
+}
+export async function clockIn(employeeId, actorName) {
+  if (await getOpenShift(employeeId)) throw new Error('Tu as déjà un service en cours.');
+  const s = { id: uid(), employee_id: employeeId, start_at: new Date().toISOString(), end_at: null };
+  load().shifts.push(s); log(actorName, 'arrivée', s.id, { employee_id: employeeId, after: clone(s) }); save();
+  return clone(s);
+}
+export async function clockOut(shiftId, actorName) {
+  const s = find(shiftId); s.end_at = new Date().toISOString();
+  log(actorName, 'départ', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
+  return clone(s);
+}
+export async function createShift(employeeId, start_at, end_at, actorName) {
+  if (!end_at && (await getOpenShift(employeeId))) throw new Error('Tu as déjà un service en cours.');
+  const s = { id: uid(), employee_id: employeeId, start_at, end_at };
+  load().shifts.push(s); log(actorName, 'ajout', s.id, { employee_id: employeeId, after: clone(s) }); save();
+  return clone(s);
+}
+export async function updateShift(id, { start_at, end_at }, actorName) {
+  const s = find(id); const before = clone(s);
+  if (!end_at && load().shifts.some((x) => x.id !== id && x.employee_id === s.employee_id && !x.end_at)) {
+    throw new Error('Tu as déjà un service en cours.');
+  }
+  Object.assign(s, { start_at, end_at });
+  log(actorName, 'modification', id, { employee_id: s.employee_id, before, after: clone(s) }); save();
+  return clone(s);
+}
+export async function deleteShift(id, actorName) {
+  const before = clone(find(id));
+  mem.shifts = mem.shifts.filter((x) => x.id !== id);
+  log(actorName, 'suppression', id, { employee_id: before.employee_id, before }); save();
+}
+export async function listHistory(limit = 100) {
+  return clone(load().history.slice().reverse().slice(0, limit));
+}

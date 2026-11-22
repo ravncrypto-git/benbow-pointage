@@ -22,7 +22,7 @@ async function log(actorName, action, shiftId, details) {
 
 // ---- Employés ----
 export async function listEmployees({ includeArchived = false } = {}) {
-  let q = sb.from('employees').select('id,name,color,archived').order('created_at');
+  let q = sb.from('employees').select('id,name,color,archived').order('created_at').order('name');
   if (!includeArchived) q = q.eq('archived', false);
   return check(await q);
 }

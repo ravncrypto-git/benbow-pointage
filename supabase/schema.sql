@@ -38,6 +38,10 @@ alter table employees enable row level security;
 alter table shifts enable row level security;
 alter table history enable row level security;
 
+-- Droits du site (rôle anon) : nécessaires sur les projets Supabase récents.
+grant usage on schema public to anon;
+grant select, insert, update, delete on public.employees, public.shifts, public.history to anon;
+
 create policy "anon all employees" on employees for all to anon using (true) with check (true);
 create policy "anon all shifts" on shifts for all to anon using (true) with check (true);
 create policy "anon all history" on history for all to anon using (true) with check (true);

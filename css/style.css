@@ -148,3 +148,4 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bar > div { width: 100%; background: var(--go); border-radius: 6px; }
 .day-hours { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-hours .open { font-size: 10px; }
+.total td { font-weight: 700; border-bottom: 0; }

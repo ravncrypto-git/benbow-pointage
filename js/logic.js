@@ -95,41 +95,187 @@ function sheetName(name, used) {
   return candidate;
 }
 
+// ---------- Calendrier (dates "AAAA-MM-JJ" à Paris) ----------
+const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+function keyParts(key) { return key.split('-').map(Number); }
+function addDaysKey(key, n) {
+  const [y, m, d] = keyParts(key);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+function keyToFr(key) { const [y, m, d] = key.split('-'); return `${d}/${m}/${y}`; }
+function dayOfWeek(key) { const [y, m, d] = keyParts(key); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+function lastDayOfMonth(monthKey) { const [y, m] = keyParts(monthKey); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+
+/** Numéro de semaine ISO (S1 = semaine du premier jeudi de l'année). */
+function isoWeek(key) {
+  const [y, m, d] = keyParts(key);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7));
+  const jan4 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((t - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+}
+
+const partsFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+function parisOffsetMinutes(ms) {
+  const p = Object.fromEntries(partsFmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute);
+  return Math.round((asUtc - Math.floor(ms / 60000) * 60000) / 60000);
+}
+/** Instant (ms) correspondant à une heure locale de Paris. */
+function parisLocalMs(key, h, min) {
+  const [y, m, d] = keyParts(key);
+  const guess = Date.UTC(y, m - 1, d, h, min);
+  const first = guess - parisOffsetMinutes(guess) * 60000;
+  return guess - parisOffsetMinutes(first) * 60000;
+}
+
+const holidayCache = new Map();
+/** Jours fériés français (métropole) de l'année, en "AAAA-MM-JJ". */
+export function frenchHolidays(year) {
+  if (holidayCache.has(year)) return holidayCache.get(year);
+  // Dimanche de Pâques (algorithme de Meeus/Jones/Butcher)
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const easter = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const set = new Set([
+    ...['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].map((md) => `${year}-${md}`),
+    addDaysKey(easter, 1),  // lundi de Pâques
+    addDaysKey(easter, 39), // Ascension
+    addDaysKey(easter, 50), // lundi de Pentecôte
+  ]);
+  holidayCache.set(year, set);
+  return set;
+}
+const isHoliday = (key) => frenchHolidays(Number(key.slice(0, 4))).has(key);
+
+function overlapMinutes(shift, fromMs, toMs) {
+  const a = Math.max(new Date(shift.start_at).getTime(), fromMs);
+  const b = Math.min(new Date(shift.end_at).getTime(), toMs);
+  return Math.max(0, (b - a) / 60000);
+}
+function eachKey(fromKey, toKey, fn) {
+  for (let k = fromKey; k <= toKey; k = addDaysKey(k, 1)) fn(k);
+}
+
+/** Minutes travaillées entre 22h et 7h (heure de Paris). */
+export function nightMinutes(shift) {
+  if (!shift.end_at) return 0;
+  let t = 0;
+  eachKey(addDaysKey(parisDateKey(shift.start_at), -1), parisDateKey(shift.end_at), (k) => {
+    t += overlapMinutes(shift, parisLocalMs(k, 22, 0), parisLocalMs(addDaysKey(k, 1), 7, 0));
+  });
+  return Math.round(t);
+}
+function minutesOnDays(shift, predicate) {
+  if (!shift.end_at) return 0;
+  let t = 0;
+  eachKey(parisDateKey(shift.start_at), parisDateKey(shift.end_at), (k) => {
+    if (predicate(k)) t += overlapMinutes(shift, parisLocalMs(k, 0, 0), parisLocalMs(addDaysKey(k, 1), 0, 0));
+  });
+  return Math.round(t);
+}
+/** Minutes travaillées un dimanche. */
+export const sundayMinutes = (shift) => minutesOnDays(shift, (k) => dayOfWeek(k) === 0);
+/** Minutes travaillées un jour férié. */
+export const holidayMinutes = (shift) => minutesOnDays(shift, isHoliday);
+
+// ---------- Export Excel ----------
+const WEEKLY_LIMIT_MINUTES = 35 * 60;
+
 /**
  * Feuilles de l'export mensuel : [{ name, rows }].
- * Totaux = employés actifs + archivés ayant travaillé ce mois ; une feuille par employé ayant ≥ 1 service.
+ * Totaux, Par semaine, une feuille par employé ayant au moins un service, Infos.
+ * `shifts` peut déborder du mois : seules les semaines entières s'en servent.
  */
-export function buildExportSheets(employees, shifts, monthKey) {
+export function buildExportSheets(employees, shifts, monthKey, now = new Date()) {
+  const dec = toDecimalHours;
   const monthShifts = shiftsInMonth(shifts, monthKey);
-  const totals = monthTotals(shifts, monthKey);
   const worked = new Set(monthShifts.map((s) => s.employee_id));
   const listed = employees
     .filter((e) => !e.archived || worked.has(e.id))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const withShifts = listed.filter((e) => worked.has(e.id));
 
-  const totauxRows = [['Employé', 'Nb de services', 'Heures (hh:mm)', 'Heures (décimal)']];
+  // Totaux
+  const totaux = [['Employé', 'Services', 'Jours travaillés', 'Heures (hh:mm)', 'Heures (décimal)', 'dont nuit 22h-7h', 'dont dimanche', 'dont jours fériés', 'Services en cours (non comptés)']];
+  const sum = { count: 0, days: 0, minutes: 0, night: 0, sunday: 0, holiday: 0, open: 0 };
   for (const e of listed) {
-    const t = totals.get(e.id) || { count: 0, minutes: 0 };
-    totauxRows.push([e.name, t.count, formatHM(t.minutes), toDecimalHours(t.minutes)]);
+    const st = { count: 0, days: new Set(), minutes: 0, night: 0, sunday: 0, holiday: 0, open: 0 };
+    for (const s of monthShifts.filter((x) => x.employee_id === e.id)) {
+      const d = durationMinutes(s);
+      if (d === null) { st.open += 1; continue; }
+      st.count += 1;
+      st.days.add(parisDateKey(s.start_at));
+      st.minutes += d;
+      st.night += nightMinutes(s);
+      st.sunday += sundayMinutes(s);
+      st.holiday += holidayMinutes(s);
+    }
+    totaux.push([e.name, st.count, st.days.size, formatHM(st.minutes), dec(st.minutes), dec(st.night), dec(st.sunday), dec(st.holiday), st.open]);
+    sum.count += st.count; sum.days += st.days.size; sum.minutes += st.minutes;
+    sum.night += st.night; sum.sunday += st.sunday; sum.holiday += st.holiday; sum.open += st.open;
+  }
+  totaux.push(['TOTAL', sum.count, sum.days, formatHM(sum.minutes), dec(sum.minutes), dec(sum.night), dec(sum.sunday), dec(sum.holiday), sum.open]);
+
+  // Par semaine : semaines civiles (lundi-dimanche) qui touchent le mois, comptées en entier
+  const lastDay = lastDayOfMonth(monthKey);
+  const mondays = [];
+  for (let k = weekDays(`${monthKey}-01`)[0]; k <= lastDay; k = addDaysKey(k, 7)) mondays.push(k);
+  const weekly = [['Employé', 'Semaine', 'Du', 'Au', 'Heures (décimal)', 'Au-delà de 35 h', 'Remarque']];
+  for (const e of withShifts) {
+    for (const monday of mondays) {
+      const sunday = addDaysKey(monday, 6);
+      const minutes = shifts
+        .filter((s) => s.employee_id === e.id && s.end_at && parisDateKey(s.start_at) >= monday && parisDateKey(s.start_at) <= sunday)
+        .reduce((t, s) => t + durationMinutes(s), 0);
+      if (!minutes) continue;
+      const straddles = monday.slice(0, 7) !== monthKey || sunday.slice(0, 7) !== monthKey;
+      weekly.push([e.name, `S${isoWeek(monday)}`, keyToFr(monday), keyToFr(sunday), dec(minutes),
+        dec(Math.max(0, minutes - WEEKLY_LIMIT_MINUTES)), straddles ? 'Semaine à cheval sur deux mois (semaine entière comptée)' : '']);
+    }
   }
 
-  const used = new Set();
-  const sheets = [{ name: 'Totaux', rows: totauxRows }];
-  for (const e of listed.filter((e) => worked.has(e.id))) {
-    const rows = [['Date', 'Arrivée', 'Départ', 'Durée']];
-    for (const s of monthShifts.filter((s) => s.employee_id === e.id)) {
+  const used = new Set(['par semaine', 'infos']);
+  const sheets = [{ name: 'Totaux', rows: totaux }, { name: 'Par semaine', rows: weekly }];
+
+  // Détail par employé
+  for (const e of withShifts) {
+    const rows = [['Date', 'Jour', 'Arrivée', 'Départ', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié']];
+    let minutes = 0, night = 0;
+    for (const s of monthShifts.filter((x) => x.employee_id === e.id)) {
+      const key = parisDateKey(s.start_at);
       const d = durationMinutes(s);
-      rows.push([
-        parisDateFr(s.start_at),
-        parisTime(s.start_at),
-        s.end_at ? parisTime(s.end_at) : 'en cours',
-        d === null ? '' : formatHM(d),
-      ]);
+      if (d === null) {
+        rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), 'en cours', '', '', '', '']);
+        continue;
+      }
+      const n = nightMinutes(s);
+      const flag = [holidayMinutes(s) ? 'Férié' : '', sundayMinutes(s) ? 'Dimanche' : ''].filter(Boolean).join(' + ');
+      rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), parisTime(s.end_at), formatHM(d), dec(d), dec(n), flag]);
+      minutes += d; night += n;
     }
-    const t = totals.get(e.id) || { minutes: 0 };
-    rows.push(['Total', '', '', formatHM(t.minutes)]);
+    rows.push(['Total', '', '', '', formatHM(minutes), dec(minutes), dec(night), '']);
     sheets.push({ name: sheetName(e.name, used), rows });
   }
+
+  const [y, m] = keyParts(monthKey);
+  sheets.push({ name: 'Infos', rows: [
+    ['Benbow - relevé des heures'],
+    ['Période', `${MONTH_NAMES[m - 1]} ${y}`],
+    ['Généré le', `${parisDateFr(now.toISOString())} à ${parisTime(now.toISOString())}`],
+    [],
+    ['Règles de calcul'],
+    ['Pointage', "« J'arrive » et « Je pars » sont arrondis à la demi-heure la plus proche ; les heures corrigées à la main sont exactes."],
+    ['Rattachement', "Un service compte pour le jour (et la semaine) de son arrivée, même s'il finit après minuit."],
+    ['Heures de nuit', 'Heures travaillées entre 22h et 7h.'],
+    ['Dimanche / férié', 'Heures travaillées un dimanche ou un jour férié (jours fériés français).'],
+    ['Au-delà de 35 h', 'Indicatif : heures au-delà de 35 h par semaine civile (lundi-dimanche), avant application de la convention collective.'],
+    ['Services en cours', 'Services sans heure de départ : non comptés dans les totaux.'],
+  ] });
   return sheets;
 }
 

@@ -79,6 +79,7 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
 - **Modifier un employé** : Récap → Gérer les employés (renommer, couleur, retirer/réactiver).
   Un employé retiré reste dans les Excel des mois où il a travaillé.
 - **Un service compte pour le jour où il commence** (18h → 2h = la soirée du début).
+- **L'Excel du mois** : onglets *Totaux* (heures, dont nuit 22h-7h, dimanche, jours fériés), *Par semaine* (avec les heures au-delà de 35 h, à titre indicatif), un onglet par employé, et *Infos* (règles de calcul). Aucune paie n'est calculée : le comptable applique la convention collective.
 - **Heures arrondies** : « J'arrive » et « Je pars » notent l'heure à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30).
 - **Accès au Récap** : bouton « Récap du mois » sur l'écran « Qui suis-je ? », ou directement `ton-site/#recap` (à mettre en favori).
 

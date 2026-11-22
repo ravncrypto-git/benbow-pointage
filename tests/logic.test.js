@@ -85,24 +85,57 @@ test('buildExportSheets', () => {
     { id: 'x', name: 'Xavier', color: '#000', archived: true },
   ];
   const shifts = [
-    s(1, 'j', '2026-11-12T17:00:00Z', '2026-11-13T01:05:00Z'), // 485 -> 18:00-02:05
-    s(2, 'j', '2026-11-14T17:00:00Z', null),
-    s(3, 'z', '2026-11-02T17:00:00Z', '2026-11-02T20:00:00Z'), // 180
+    s(1, 'j', '2026-11-12T17:00:00Z', '2026-11-13T01:05:00Z'), // jeu 18:00-02:05 : 485, nuit 245
+    s(2, 'j', '2026-11-14T17:00:00Z', null),                   // sam en cours
+    s(3, 'z', '2026-11-02T17:00:00Z', '2026-11-02T20:00:00Z'), // lun 180
+    s(4, 'v', '2026-11-11T17:00:00Z', '2026-11-11T22:00:00Z'), // 11 novembre 18-23 : 300, nuit 60, férié 300
+    s(5, 'v', '2026-11-22T09:00:00Z', '2026-11-22T11:00:00Z'), // dim 10-12 : 120 dimanche
   ];
-  const sheets = buildExportSheets(employees, shifts, '2026-11');
-  assert.deepEqual(sheets.map((x) => x.name), ['Totaux', 'Josh', 'Zoé']);
+  const sheets = buildExportSheets(employees, shifts, '2026-11', new Date('2026-12-01T09:30:00Z'));
+  assert.deepEqual(sheets.map((x) => x.name), ['Totaux', 'Par semaine', 'Josh', 'Victor', 'Zoé', 'Infos']);
   assert.deepEqual(sheets[0].rows, [
-    ['Employé', 'Nb de services', 'Heures (hh:mm)', 'Heures (décimal)'],
-    ['Josh', 1, '8h05', 8.08],
-    ['Victor', 0, '0h00', 0],
-    ['Zoé', 1, '3h00', 3],
+    ['Employé', 'Services', 'Jours travaillés', 'Heures (hh:mm)', 'Heures (décimal)', 'dont nuit 22h-7h', 'dont dimanche', 'dont jours fériés', 'Services en cours (non comptés)'],
+    ['Josh', 1, 1, '8h05', 8.08, 4.08, 0, 0, 1],
+    ['Victor', 2, 2, '7h00', 7, 1, 2, 5, 0],
+    ['Zoé', 1, 1, '3h00', 3, 0, 0, 0, 0],
+    ['TOTAL', 4, 4, '18h05', 18.08, 5.08, 2, 5, 1],
   ]);
   assert.deepEqual(sheets[1].rows, [
-    ['Date', 'Arrivée', 'Départ', 'Durée'],
-    ['12/11/2026', '18:00', '02:05', '8h05'],
-    ['14/11/2026', '18:00', 'en cours', ''],
-    ['Total', '', '', '8h05'],
+    ['Employé', 'Semaine', 'Du', 'Au', 'Heures (décimal)', 'Au-delà de 35 h', 'Remarque'],
+    ['Josh', 'S46', '09/11/2026', '15/11/2026', 8.08, 0, ''],
+    ['Victor', 'S46', '09/11/2026', '15/11/2026', 5, 0, ''],
+    ['Victor', 'S47', '16/11/2026', '22/11/2026', 2, 0, ''],
+    ['Zoé', 'S45', '02/11/2026', '08/11/2026', 3, 0, ''],
   ]);
+  assert.deepEqual(sheets[2].rows, [
+    ['Date', 'Jour', 'Arrivée', 'Départ', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié'],
+    ['12/11/2026', 'jeudi', '18:00', '02:05', '8h05', 8.08, 4.08, ''],
+    ['14/11/2026', 'samedi', '18:00', 'en cours', '', '', '', ''],
+    ['Total', '', '', '', '8h05', 8.08, 4.08, ''],
+  ]);
+  assert.deepEqual(sheets[3].rows.slice(1, 3).map((r) => [r[0], r[1], r[7]]), [
+    ['11/11/2026', 'mercredi', 'Férié'],
+    ['22/11/2026', 'dimanche', 'Dimanche'],
+  ]);
+  const infos = sheets[5].rows.map((r) => r.join(' '));
+  assert.ok(infos.includes('Période novembre 2026'));
+  assert.ok(infos.includes('Généré le 01/12/2026 à 10:30'));
+});
+
+test('Par semaine : heures au-delà de 35 h et semaine à cheval', () => {
+  const emp = [{ id: 'a', name: 'Ana', color: '#000', archived: false }];
+  // 5 services de 8 h du lundi 23/11 au vendredi 27/11 = 40 h
+  const list = [23, 24, 25, 26, 27].map((d, i) => s(i, 'a', `2026-11-${d}T09:00:00Z`, `2026-11-${d}T17:00:00Z`));
+  // semaine du 30/11 au 06/12 : 4 h le 30/11 et 4 h le 01/12 (hors mois mais compte pour la semaine)
+  list.push(s(10, 'a', '2026-11-30T09:00:00Z', '2026-11-30T13:00:00Z'));
+  list.push(s(11, 'a', '2026-12-01T09:00:00Z', '2026-12-01T13:00:00Z'));
+  const rows = buildExportSheets(emp, list, '2026-11')[1].rows.slice(1);
+  assert.deepEqual(rows, [
+    ['Ana', 'S48', '23/11/2026', '29/11/2026', 40, 5, ''],
+    ['Ana', 'S49', '30/11/2026', '06/12/2026', 8, 0, 'Semaine à cheval sur deux mois (semaine entière comptée)'],
+  ]);
+  // le service de décembre n'entre pas dans les totaux du mois
+  assert.equal(buildExportSheets(emp, list, '2026-11')[0].rows[1][3], '44h00');
 });
 
 import { weekDays, weekSummary } from '../js/logic.js';
@@ -140,4 +173,30 @@ test('roundToHalfHour : à la demi-heure la plus proche', () => {
   assert.equal(r('2026-11-22T17:46:00Z'), '2026-11-22T18:00:00.000Z'); // 18h46 -> 19h00
   assert.equal(r('2026-11-22T22:50:00Z'), '2026-11-22T23:00:00.000Z'); // 23h50 -> minuit
   assert.equal(r('2026-11-22T17:30:00Z'), '2026-11-22T17:30:00.000Z');
+});
+
+import { nightMinutes, sundayMinutes, holidayMinutes, frenchHolidays } from '../js/logic.js';
+
+test('nightMinutes : heures entre 22h et 7h (heure de Paris)', () => {
+  assert.equal(nightMinutes(s(1, 'a', '2026-11-12T17:00:00Z', '2026-11-13T01:00:00Z')), 240); // 18h-2h
+  assert.equal(nightMinutes(s(1, 'a', '2026-11-12T04:00:00Z', '2026-11-12T08:00:00Z')), 120); // 5h-9h
+  assert.equal(nightMinutes(s(1, 'a', '2026-11-12T09:00:00Z', '2026-11-12T17:00:00Z')), 0);   // 10h-18h
+  assert.equal(nightMinutes(s(1, 'a', '2026-10-24T20:00:00Z', '2026-10-25T01:00:00Z')), 300); // nuit du changement d'heure
+  assert.equal(nightMinutes(s(1, 'a', '2026-11-12T17:00:00Z', null)), 0);
+});
+
+test('jours fériés français', () => {
+  const h = frenchHolidays(2026);
+  for (const d of ['2026-01-01', '2026-04-06', '2026-05-01', '2026-05-08', '2026-05-14', '2026-05-25', '2026-07-14', '2026-08-15', '2026-11-01', '2026-11-11', '2026-12-25']) {
+    assert.ok(h.has(d), d);
+  }
+  assert.equal(h.size, 11);
+  assert.ok(frenchHolidays(2027).has('2027-03-29')); // lundi de Pâques 2027
+});
+
+test('sundayMinutes et holidayMinutes', () => {
+  assert.equal(sundayMinutes(s(1, 'a', '2026-11-21T17:00:00Z', '2026-11-22T01:00:00Z')), 120); // sam 18h -> dim 2h
+  assert.equal(sundayMinutes(s(1, 'a', '2026-11-20T17:00:00Z', '2026-11-20T22:00:00Z')), 0);
+  assert.equal(holidayMinutes(s(1, 'a', '2026-11-10T21:00:00Z', '2026-11-11T01:00:00Z')), 120); // 10/11 22h -> 11/11 2h : 0h-2h fériées
+  assert.equal(holidayMinutes(s(1, 'a', '2026-12-25T09:00:00Z', '2026-12-25T13:00:00Z')), 240);
 });

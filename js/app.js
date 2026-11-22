@@ -327,6 +327,15 @@ $('#shift-delete').addEventListener('click', () => {
 });
 
 // ---------- Récap ----------
+/** Services des semaines entières qui touchent le mois (nécessaire pour l'onglet « Par semaine »). */
+async function loadExportShifts(monthKey) {
+  const [y, m] = monthKey.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const first = weekDays(`${monthKey}-01`)[0];
+  const lastSunday = weekDays(lastDay)[6];
+  return db.listShifts({ from: `${addDays(first, -1)}T00:00:00Z`, to: `${addDays(lastSunday, 2)}T00:00:00Z` });
+}
+
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-back]')) return;
   history.replaceState(null, '', location.pathname);
@@ -344,7 +353,7 @@ renderers.recap = async () => {
   $('#recap-month').value = monthKey;
   $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Chargement…</td></tr>';
   try {
-    const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadMonthShifts(monthKey)]);
+    const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadExportShifts(monthKey)]);
     if (token !== recap.req) return;
     recap.employees = emps;
     recap.shifts = shifts;
@@ -356,11 +365,12 @@ renderers.recap = async () => {
     return;
   }
   $('#recap-download').disabled = false;
-  const rows = buildExportSheets(recap.employees, recap.shifts, recap.monthKey)[0].rows.slice(1);
+  const rows = buildExportSheets(recap.employees, recap.shifts, monthKey)[0].rows.slice(1);
   const colorOf = Object.fromEntries(recap.employees.map((e) => [e.name, e.color]));
   $('#recap-body').innerHTML = rows.length
-    ? rows.map(([name, count, hm]) =>
-        `<tr><td><span class="dot" style="background:${escapeHtml(colorOf[name] || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
+    ? rows.map(([name, count, , hm], i) => i === rows.length - 1
+        ? `<tr class="total"><td>Total</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
+        : `<tr><td><span class="dot" style="background:${escapeHtml(colorOf[name] || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
       ).join('')
     : '<tr><td colspan="3" class="muted">Personne pour l\'instant.</td></tr>';
 };

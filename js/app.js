@@ -2,6 +2,7 @@ import { APP_PASSWORD, IS_CONFIGURED } from './config.js';
 import {
   durationMinutes, formatHM, parisDateFr, parisTime, parisMonthKey,
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
+  parisDateKey, weekDays, weekSummary,
 } from './logic.js';
 import { downloadMonthExcel } from './export.js';
 
@@ -102,6 +103,7 @@ $('#who-list').addEventListener('click', (e) => {
   state.me = state.employees.find((x) => x.id === btn.dataset.id);
   state.openShift = null;
   state.myShifts = [];
+  week.offset = 0;
   store.set(K_ME, state.me.id);
   show('me');
 });
@@ -113,7 +115,7 @@ renderers.me = async () => {
   if (!state.me) return show('who');
   const token = ++meLoad;
   const me = state.me;
-  $('#me-name').textContent = `Salut ${me.name} 👋`;
+  $('#me-name').textContent = `Salut ${me.name}`;
   meStatus = 'loading';
   paintMe();
   try {
@@ -130,7 +132,53 @@ renderers.me = async () => {
     toast(e.message);
   }
   paintMe();
+  if (meStatus === 'ready') loadWeek();
 };
+
+// ---------- Agenda de la semaine ----------
+const week = { offset: 0, req: 0 };
+const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+function addDays(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+const dayNum = (key) => Number(key.slice(8, 10));
+
+async function loadWeek() {
+  const token = ++week.req;
+  const me = state.me;
+  const today = parisDateKey(new Date().toISOString());
+  const days = weekDays(addDays(today, week.offset * 7));
+  const [first, last] = [days[0], days[6]];
+  $('#week-label').textContent = week.offset === 0 ? 'Cette semaine'
+    : week.offset === -1 ? 'Semaine dernière'
+    : `${dayNum(first)} ${MONTHS[Number(first.slice(5, 7)) - 1]} – ${dayNum(last)} ${MONTHS[Number(last.slice(5, 7)) - 1]}`;
+  $('#week-next').disabled = week.offset >= 0;
+  let shifts;
+  try {
+    shifts = await db.listShifts({ from: `${addDays(first, -1)}T00:00:00Z`, to: `${addDays(last, 2)}T00:00:00Z` });
+  } catch (e) {
+    if (token === week.req) toast(e.message);
+    return;
+  }
+  if (token !== week.req || me !== state.me) return;
+  const w = weekSummary(shifts.filter((s) => s.employee_id === me.id), days);
+  $('#w-hours').textContent = formatHM(w.totalMinutes);
+  $('#w-count').textContent = w.count;
+  const max = Math.max(8 * 60, ...w.days.map((d) => d.minutes));
+  $('#week-days').innerHTML = w.days.map((d, i) => `
+    <div class="day${d.key === today ? ' today' : ''}">
+      <span class="day-letter">${DAY_LETTERS[i]}</span>
+      <span class="day-num">${dayNum(d.key)}</span>
+      <div class="bar"><div style="height:${Math.round((d.minutes / max) * 100)}%"></div></div>
+      <span class="day-hours">${d.open ? '<span class="open">en cours</span>' : d.minutes ? formatHM(d.minutes) : '–'}</span>
+    </div>`).join('');
+}
+
+$('#week-prev').addEventListener('click', () => { week.offset -= 1; loadWeek(); });
+$('#week-next').addEventListener('click', () => { if (week.offset < 0) { week.offset += 1; loadWeek(); } });
 
 function paintMe() {
   const btn = $('#clock-btn');
@@ -184,10 +232,10 @@ $('#clock-btn').addEventListener('click', async () => {
   await safely(async () => {
     if (state.openShift) {
       await db.clockOut(state.openShift.id, actorName());
-      toast('Bonne soirée ! 👋');
+      toast('Bonne soirée !');
     } else {
       await db.clockIn(state.me.id, actorName());
-      toast('Bon service ! 🍺');
+      toast('Bon service !');
     }
   });
   await renderers.me();
@@ -250,7 +298,7 @@ $('#shift-form').addEventListener('submit', (e) => {
       return showShiftError(ex.message);
     }
     $('#shift-dialog').close();
-    toast('Enregistré ✔');
+    toast('Enregistré');
     onDone();
   });
 });
@@ -338,7 +386,7 @@ $('#emp-list').addEventListener('change', async (e) => {
   const value = e.target.value.trim();
   if (field === 'name' && !value) { toast('Le prénom ne peut pas être vide.'); return renderers.employees(); }
   const done = await safely(() => db.updateEmployee(id, { [field]: value }));
-  if (done) toast('Enregistré ✔');
+  if (done) toast('Enregistré');
 });
 
 $('#emp-list').addEventListener('click', async (e) => {
@@ -358,7 +406,7 @@ $('#emp-add').addEventListener('submit', async (e) => {
   submit.disabled = true;
   const done = await safely(() => db.addEmployee(name, $('#emp-add-color').value));
   submit.disabled = false;
-  if (done) { $('#emp-add-name').value = ''; toast(`${name} ajouté·e ✔`); renderers.employees(); }
+  if (done) { $('#emp-add-name').value = ''; toast(`${name} ajouté·e`); renderers.employees(); }
 });
 
 // ---------- Historique ----------

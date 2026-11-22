@@ -1,4 +1,4 @@
-# 🍺 Benbow · Pointage
+# Benbow · Pointage
 
 Site tout simple pour que l'équipe du Benbow pointe depuis son téléphone,
 et que le patron télécharge l'Excel du mois pour le comptable.

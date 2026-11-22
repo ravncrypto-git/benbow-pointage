@@ -104,3 +104,28 @@ test('buildExportSheets', () => {
     ['Total', '', '', '8h05'],
   ]);
 });
+
+import { weekDays, weekSummary } from '../js/logic.js';
+
+test('weekDays : lundi → dimanche', () => {
+  assert.deepEqual(weekDays('2026-11-22'), ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']);
+  assert.equal(weekDays('2026-11-16')[0], '2026-11-16');
+  // semaine à cheval sur deux mois
+  assert.deepEqual(weekDays('2026-12-02').slice(0, 2), ['2026-11-30', '2026-12-01']);
+});
+
+test('weekSummary', () => {
+  const days = weekDays('2026-11-18');
+  const list = [
+    s(1, 'a', '2026-11-16T17:00:00Z', '2026-11-17T01:00:00Z'), // lun 18h-2h : 480
+    s(2, 'a', '2026-11-16T10:00:00Z', '2026-11-16T12:00:00Z'), // lun 11h-13h : 120
+    s(3, 'a', '2026-11-20T17:00:00Z', null),                   // ven en cours
+    s(4, 'a', '2026-11-15T17:00:00Z', '2026-11-15T20:00:00Z'), // dimanche d'avant
+  ];
+  const w = weekSummary(list, days);
+  assert.equal(w.days.length, 7);
+  assert.deepEqual(w.days[0], { key: '2026-11-16', minutes: 600, count: 2, open: false });
+  assert.deepEqual(w.days[4], { key: '2026-11-20', minutes: 0, count: 1, open: true });
+  assert.equal(w.totalMinutes, 600);
+  assert.equal(w.count, 2);       // services terminés
+});

@@ -132,3 +132,32 @@ export function buildExportSheets(employees, shifts, monthKey) {
   }
   return sheets;
 }
+
+/** Les 7 jours ("AAAA-MM-JJ") du lundi au dimanche de la semaine contenant dateKey. */
+export function weekDays(dateKey) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d));
+  const monday = d - ((base.getUTCDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(y, m - 1, monday + i)).toISOString().slice(0, 10));
+}
+
+/** Résumé d'une semaine : heures par jour (services terminés), services en cours signalés. */
+export function weekSummary(shifts, dayKeys) {
+  const days = dayKeys.map((key) => ({ key, minutes: 0, count: 0, open: false }));
+  const byKey = new Map(days.map((d) => [d.key, d]));
+  let count = 0;
+  for (const s of shifts) {
+    const day = byKey.get(parisDateKey(s.start_at));
+    if (!day) continue;
+    day.count += 1;
+    const d = durationMinutes(s);
+    if (d === null) { day.open = true; continue; }
+    day.minutes += d;
+    count += 1;
+  }
+  return {
+    days,
+    totalMinutes: days.reduce((t, d) => t + d.minutes, 0),
+    count,
+  };
+}

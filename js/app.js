@@ -228,8 +228,9 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
-  if (state.openShift && new Date() <= new Date(state.openShift.start_at)) {
-    // Arrivée arrondie à la demi-heure suivante : le départ tomberait avant l'arrivée.
+  const roundedNow = roundToHalfHour(new Date()).toISOString();
+  if (state.openShift && new Date(roundedNow) <= new Date(state.openShift.start_at)) {
+    // Heures arrondies à la demi-heure : le départ tomberait avant (ou pile sur) l'arrivée.
     openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
     $('#shift-error').textContent = 'Tu viens de pointer ton arrivée : corrige les heures ou supprime ce service.';
     $('#shift-error').hidden = false;
@@ -238,12 +239,11 @@ $('#clock-btn').addEventListener('click', async () => {
   btn.disabled = true;
   await safely(async () => {
     if (state.openShift) {
-      await db.clockOut(state.openShift.id, actorName());
-      toast('Bonne soirée !');
+      await db.clockOut(state.openShift.id, actorName(), roundedNow);
+      toast(`Départ noté à ${parisTime(roundedNow)}. Bonne soirée !`);
     } else {
-      const startAt = roundToHalfHour(new Date()).toISOString();
-      await db.clockIn(state.me.id, actorName(), startAt);
-      toast(`Arrivée notée à ${parisTime(startAt)}. Bon service !`);
+      await db.clockIn(state.me.id, actorName(), roundedNow);
+      toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
     }
   });
   await renderers.me();

@@ -54,9 +54,8 @@ export async function clockIn(employeeId, actorName, startAt = new Date().toISOS
   return shift;
 }
 
-export async function clockOut(shiftId, actorName) {
-  const now = new Date().toISOString();
-  const shift = check(await sb.from('shifts').update({ end_at: now, updated_at: now }).eq('id', shiftId).select(SHIFT_COLS).single());
+export async function clockOut(shiftId, actorName, endAt = new Date().toISOString()) {
+  const shift = check(await sb.from('shifts').update({ end_at: endAt, updated_at: new Date().toISOString() }).eq('id', shiftId).select(SHIFT_COLS).single());
   await log(actorName, 'départ', shift.id, { employee_id: shift.employee_id, after: shift });
   return shift;
 }

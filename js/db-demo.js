@@ -53,9 +53,9 @@ export async function clockIn(employeeId, actorName, startAt = new Date().toISOS
   load().shifts.push(s); log(actorName, 'arrivée', s.id, { employee_id: employeeId, after: clone(s) }); save();
   return clone(s);
 }
-export async function clockOut(shiftId, actorName) {
+export async function clockOut(shiftId, actorName, endAt = new Date().toISOString()) {
   await simulate('clockOut');
-  const s = find(shiftId); s.end_at = new Date().toISOString();
+  const s = find(shiftId); s.end_at = endAt;
   log(actorName, 'départ', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
   return clone(s);
 }

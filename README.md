@@ -79,7 +79,7 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
 - **Modifier un employé** : Récap → Gérer les employés (renommer, couleur, retirer/réactiver).
   Un employé retiré reste dans les Excel des mois où il a travaillé.
 - **Un service compte pour le jour où il commence** (18h → 2h = la soirée du début).
-- **Arrivée arrondie** : « J'arrive » note l'heure à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30).
+- **Heures arrondies** : « J'arrive » et « Je pars » notent l'heure à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30).
 - **Accès au Récap** : bouton « Récap du mois » sur l'écran « Qui suis-je ? », ou directement `ton-site/#recap` (à mettre en favori).
 
 ## Développement

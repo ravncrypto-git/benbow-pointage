@@ -70,3 +70,37 @@ test('validateShift', () => {
   assert.equal(validateShift({ start_at: '2026-11-12T17:00:00Z', end_at: '2026-11-13T01:00:00Z' }), null);
   assert.equal(validateShift({ start_at: '2026-11-12T17:00:00Z', end_at: null }), null);
 });
+
+import { buildExportSheets, exportFileName } from '../js/logic.js';
+
+test('exportFileName', () => {
+  assert.equal(exportFileName('2026-11'), 'Benbow-heures-2026-11.xlsx');
+});
+
+test('buildExportSheets', () => {
+  const employees = [
+    { id: 'v', name: 'Victor', color: '#000', archived: false },
+    { id: 'j', name: 'Josh', color: '#000', archived: false },
+    { id: 'z', name: 'Zoé', color: '#000', archived: true },
+    { id: 'x', name: 'Xavier', color: '#000', archived: true },
+  ];
+  const shifts = [
+    s(1, 'j', '2026-11-12T17:00:00Z', '2026-11-13T01:05:00Z'), // 485 -> 18:00-02:05
+    s(2, 'j', '2026-11-14T17:00:00Z', null),
+    s(3, 'z', '2026-11-02T17:00:00Z', '2026-11-02T20:00:00Z'), // 180
+  ];
+  const sheets = buildExportSheets(employees, shifts, '2026-11');
+  assert.deepEqual(sheets.map((x) => x.name), ['Totaux', 'Josh', 'Zoé']);
+  assert.deepEqual(sheets[0].rows, [
+    ['Employé', 'Nb de services', 'Heures (hh:mm)', 'Heures (décimal)'],
+    ['Josh', 1, '8h05', 8.08],
+    ['Victor', 0, '0h00', 0],
+    ['Zoé', 1, '3h00', 3],
+  ]);
+  assert.deepEqual(sheets[1].rows, [
+    ['Date', 'Arrivée', 'Départ', 'Durée'],
+    ['12/11/2026', '18:00', '02:05', '8h05'],
+    ['14/11/2026', '18:00', 'en cours', ''],
+    ['Total', '', '', '8h05'],
+  ]);
+});

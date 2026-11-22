@@ -80,3 +80,55 @@ export function validateShift({ start_at, end_at }) {
   if (minutes > MAX_MINUTES) return 'Un service ne peut pas dépasser 24 h.';
   return null;
 }
+
+export function exportFileName(monthKey) {
+  return `Benbow-heures-${monthKey}.xlsx`;
+}
+
+function sheetName(name, used) {
+  let base = String(name).replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Employé';
+  let candidate = base;
+  for (let i = 2; used.has(candidate.toLowerCase()) || candidate.toLowerCase() === 'totaux'; i++) {
+    candidate = `${base.slice(0, 31 - String(i).length - 1)} ${i}`;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
+/**
+ * Feuilles de l'export mensuel : [{ name, rows }].
+ * Totaux = employés actifs + archivés ayant travaillé ce mois ; une feuille par employé ayant ≥ 1 service.
+ */
+export function buildExportSheets(employees, shifts, monthKey) {
+  const monthShifts = shiftsInMonth(shifts, monthKey);
+  const totals = monthTotals(shifts, monthKey);
+  const worked = new Set(monthShifts.map((s) => s.employee_id));
+  const listed = employees
+    .filter((e) => !e.archived || worked.has(e.id))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+  const totauxRows = [['Employé', 'Nb de services', 'Heures (hh:mm)', 'Heures (décimal)']];
+  for (const e of listed) {
+    const t = totals.get(e.id) || { count: 0, minutes: 0 };
+    totauxRows.push([e.name, t.count, formatHM(t.minutes), toDecimalHours(t.minutes)]);
+  }
+
+  const used = new Set();
+  const sheets = [{ name: 'Totaux', rows: totauxRows }];
+  for (const e of listed.filter((e) => worked.has(e.id))) {
+    const rows = [['Date', 'Arrivée', 'Départ', 'Durée']];
+    for (const s of monthShifts.filter((s) => s.employee_id === e.id)) {
+      const d = durationMinutes(s);
+      rows.push([
+        parisDateFr(s.start_at),
+        parisTime(s.start_at),
+        s.end_at ? parisTime(s.end_at) : 'en cours',
+        d === null ? '' : formatHM(d),
+      ]);
+    }
+    const t = totals.get(e.id) || { minutes: 0 };
+    rows.push(['Total', '', '', formatHM(t.minutes)]);
+    sheets.push({ name: sheetName(e.name, used), rows });
+  }
+  return sheets;
+}

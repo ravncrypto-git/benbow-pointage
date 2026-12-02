@@ -108,12 +108,12 @@ test('buildExportSheets', () => {
     ['Zoé', 'S45', '02/11/2026', '08/11/2026', 3, 0, ''],
   ]);
   assert.deepEqual(sheets[2].rows, [
-    ['Date', 'Jour', 'Arrivée', 'Départ', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié'],
-    ['12/11/2026', 'jeudi', '18:00', '02:05', '8h05', 8.08, 4.08, ''],
-    ['14/11/2026', 'samedi', '18:00', 'en cours', '', '', '', ''],
-    ['Total', '', '', '', '8h05', 8.08, 4.08, ''],
+    ['Date', 'Jour', 'Arrivée', 'Départ', 'Pause (min)', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié'],
+    ['12/11/2026', 'jeudi', '18:00', '02:05', 0, '8h05', 8.08, 4.08, ''],
+    ['14/11/2026', 'samedi', '18:00', 'en cours', '', '', '', '', ''],
+    ['Total', '', '', '', 0, '8h05', 8.08, 4.08, ''],
   ]);
-  assert.deepEqual(sheets[3].rows.slice(1, 3).map((r) => [r[0], r[1], r[7]]), [
+  assert.deepEqual(sheets[3].rows.slice(1, 3).map((r) => [r[0], r[1], r[8]]), [
     ['11/11/2026', 'mercredi', 'Férié'],
     ['22/11/2026', 'dimanche', 'Dimanche'],
   ]);
@@ -226,4 +226,20 @@ test('buildTimesheet : fiche d\'heure du modèle (une ligne par jour du mois)', 
   assert.deepEqual(t.days[11], { serial: 46338, start: 11, end: 23, pause: 4, total: 8, note: '2 services' });
   assert.deepEqual(t.days[29], { serial: 46356, start: null, end: null, pause: null, total: 0, note: 'en cours depuis 18h00 (non compté)' });
   assert.equal(t.total, 22.5);
+});
+
+test('pause : déduite de la durée, validée, et reportée dans la fiche d\'heure', () => {
+  const p = (start, end, pause) => ({ ...s(9, 'n', start, end), pause_minutes: pause });
+  assert.equal(durationMinutes(p('2026-11-03T18:00:00Z', '2026-11-04T01:00:00Z', 30)), 390);
+  assert.equal(durationMinutes(p('2026-11-03T18:00:00Z', null, 30)), null);
+  assert.equal(validateShift({ start_at: '2026-11-03T18:00:00Z', end_at: '2026-11-03T19:00:00Z', pause_minutes: 60 }), 'La pause doit être plus courte que le service.');
+  assert.equal(validateShift({ start_at: '2026-11-03T18:00:00Z', end_at: '2026-11-03T19:00:00Z', pause_minutes: -5 }), 'La pause doit être plus courte que le service.');
+  assert.equal(validateShift({ start_at: '2026-11-03T18:00:00Z', end_at: '2026-11-03T19:00:00Z', pause_minutes: 45 }), null);
+  const t = buildTimesheet({ id: 'n', name: 'Noé' }, [p('2026-11-03T18:00:00Z', '2026-11-04T01:00:00Z', 30)], '2026-11');
+  assert.deepEqual(t.days[2], { serial: 46329, start: 19, end: 2, pause: 0.5, total: 6.5, note: '' });
+  const sheets = buildExportSheets([{ id: 'n', name: 'Noé', archived: false }], [p('2026-11-03T18:00:00Z', '2026-11-04T01:00:00Z', 30)], '2026-11');
+  assert.equal(sheets[0].rows[1][4], 6.5);
+  const detail = sheets.find((x) => x.name === 'Noé').rows;
+  assert.deepEqual(detail[0].slice(0, 6), ['Date', 'Jour', 'Arrivée', 'Départ', 'Pause (min)', 'Durée (hh:mm)']);
+  assert.deepEqual(detail[1].slice(2, 7), ['19:00', '02:00', 30, '6h30', 6.5]);
 });

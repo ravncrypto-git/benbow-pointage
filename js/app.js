@@ -189,6 +189,12 @@ function paintMe() {
   btn.classList.toggle('stop', ready && !!open);
   $('#add-shift').disabled = !ready;
   $('#clock-sub').textContent = open ? `Arrivé le ${parisDateFr(open.start_at)} à ${parisTime(open.start_at)}` : '';
+  $('#pause-row').hidden = !(ready && open);
+  if (open) {
+    $('#pause-value').textContent = pauseLabel(open.pause_minutes);
+    $('#pause-minus').disabled = pauseBusy || !open.pause_minutes;
+    $('#pause-plus').disabled = pauseBusy;
+  }
 
   const forgotten = open && isForgottenOpen(open);
   $('#forgot-banner').hidden = !forgotten;
@@ -204,11 +210,34 @@ function paintMe() {
     ? list.map((s) => {
         const d = durationMinutes(s);
         const end = s.end_at ? parisTime(s.end_at) : '…';
-        const right = d === null ? '<span class="open">en cours</span>' : formatHM(d);
+        const right = (d === null ? '<span class="open">en cours</span>' : formatHM(d)) + (s.pause_minutes ? ` <span class="muted">(pause ${pauseLabel(s.pause_minutes)})</span>` : '');
         return `<li><button data-id="${escapeHtml(s.id)}"><span>${parisDateFr(s.start_at).slice(0, 5)} · ${parisTime(s.start_at)} – ${end}</span><span>${right}</span></button></li>`;
       }).join('')
     : '<li class="empty">Aucun service ce mois-ci.</li>';
 }
+
+function pauseLabel(min) {
+  if (!min) return 'aucune';
+  return min < 60 ? `${min} min` : formatHM(min);
+}
+
+// Pause pendant le service : +/- 15 min, enregistré tout de suite sur le service en cours.
+let pauseBusy = false;
+async function changePause(delta) {
+  const open = state.openShift;
+  if (pauseBusy || !open) return;
+  const next = Math.max(0, (open.pause_minutes || 0) + delta);
+  pauseBusy = true;
+  paintMe();
+  await safely(async () => {
+    const saved = await db.setPause(open.id, next, actorName());
+    if (state.openShift?.id === saved.id) state.openShift.pause_minutes = saved.pause_minutes;
+  });
+  pauseBusy = false;
+  paintMe();
+}
+$('#pause-plus').addEventListener('click', () => changePause(15));
+$('#pause-minus').addEventListener('click', () => changePause(-15));
 
 $('#switch-btn').addEventListener('click', () => {
   state.me = null;
@@ -236,11 +265,18 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
+  const pause = state.openShift?.pause_minutes || 0;
+  if (state.openShift && validateShift({ start_at: state.openShift.start_at, end_at: roundedNow, pause_minutes: pause })) {
+    openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
+    $('#shift-end').value = toLocalInput(roundedNow);
+    showShiftError('La pause doit être plus courte que le service : corrige-la.');
+    return;
+  }
   btn.disabled = true;
   await safely(async () => {
     if (state.openShift) {
       await db.clockOut(state.openShift.id, actorName(), roundedNow);
-      toast(`Départ noté à ${parisTime(roundedNow)}. Bonne soirée !`);
+      toast(`Départ noté à ${parisTime(roundedNow)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
     } else {
       await db.clockIn(state.me.id, actorName(), roundedNow);
       toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
@@ -267,6 +303,7 @@ function openShiftDialog({ shift = null, employeeId, onDone = () => renderers.me
   now.setMinutes(Math.floor(now.getMinutes() / 5) * 5, 0, 0);
   $('#shift-start').value = toLocalInput(shift ? shift.start_at : now.toISOString());
   $('#shift-end').value = shift?.end_at ? toLocalInput(shift.end_at) : '';
+  $('#shift-pause').value = shift?.pause_minutes ? String(shift.pause_minutes) : '';
   $('#shift-error').hidden = true;
   $('#shift-delete').hidden = !shift;
   $('#shift-dialog').showModal();
@@ -295,13 +332,18 @@ async function dialogAction(fn) {
 $('#shift-form').addEventListener('submit', (e) => {
   e.preventDefault();
   dialogAction(async () => {
-    const values = { start_at: fromLocalInput($('#shift-start').value), end_at: fromLocalInput($('#shift-end').value) };
+    const pauseText = $('#shift-pause').value.trim();
+    const values = {
+      start_at: fromLocalInput($('#shift-start').value),
+      end_at: fromLocalInput($('#shift-end').value),
+      pause_minutes: pauseText === '' ? 0 : Math.round(Number(pauseText)),
+    };
     const err = validateShift(values);
     if (err) return showShiftError(err);
     const { shift, employeeId, onDone } = dialogCtx;
     try {
       if (shift) await db.updateShift(shift.id, values, actorName());
-      else await db.createShift(employeeId, values.start_at, values.end_at, actorName());
+      else await db.createShift(employeeId, values.start_at, values.end_at, actorName(), values.pause_minutes);
     } catch (ex) {
       return showShiftError(ex.message);
     }
@@ -441,6 +483,7 @@ $('#emp-add').addEventListener('submit', async (e) => {
 const ACTION_LABEL = {
   'arrivée': "a pointé l'arrivée de",
   'départ': 'a pointé le départ de',
+  'pause': 'a noté une pause pour',
   'ajout': 'a ajouté un service pour',
   'modification': 'a modifié un service de',
   'suppression': 'a supprimé un service de',

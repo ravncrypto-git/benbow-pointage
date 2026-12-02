@@ -7,10 +7,11 @@ const MAX_MINUTES = 24 * 60;
 const dateFmt = new Intl.DateTimeFormat('fr-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const timeFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-/** Durée en minutes (arrondie), ou null si le service est en cours. */
+/** Durée travaillée en minutes (pause déduite), ou null si le service est en cours. */
 export function durationMinutes(shift) {
   if (!shift.end_at) return null;
-  return Math.round((new Date(shift.end_at) - new Date(shift.start_at)) / 60000);
+  const span = Math.round((new Date(shift.end_at) - new Date(shift.start_at)) / 60000);
+  return Math.max(0, span - (shift.pause_minutes || 0));
 }
 
 export function formatHM(minutes) {
@@ -71,13 +72,14 @@ export function isForgottenOpen(shift, now = new Date()) {
 }
 
 /** Message d'erreur en français, ou null si le service est valide. */
-export function validateShift({ start_at, end_at }) {
+export function validateShift({ start_at, end_at, pause_minutes = 0 }) {
   if (!start_at || isNaN(new Date(start_at))) return "Il faut une heure d'arrivée.";
   if (!end_at) return null;
   if (isNaN(new Date(end_at))) return "L'heure de départ n'est pas valide.";
   const minutes = (new Date(end_at) - new Date(start_at)) / 60000;
   if (minutes <= 0) return "Le départ doit être après l'arrivée.";
   if (minutes > MAX_MINUTES) return 'Un service ne peut pas dépasser 24 h.';
+  if (!(pause_minutes >= 0) || pause_minutes >= minutes) return 'La pause doit être plus courte que le service.';
   return null;
 }
 
@@ -244,21 +246,21 @@ export function buildExportSheets(employees, shifts, monthKey, now = new Date())
 
   // Détail par employé
   for (const e of withShifts) {
-    const rows = [['Date', 'Jour', 'Arrivée', 'Départ', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié']];
-    let minutes = 0, night = 0;
+    const rows = [['Date', 'Jour', 'Arrivée', 'Départ', 'Pause (min)', 'Durée (hh:mm)', 'Durée (décimal)', 'dont nuit 22h-7h', 'Dimanche / férié']];
+    let minutes = 0, night = 0, pauses = 0;
     for (const s of monthShifts.filter((x) => x.employee_id === e.id)) {
       const key = parisDateKey(s.start_at);
       const d = durationMinutes(s);
       if (d === null) {
-        rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), 'en cours', '', '', '', '']);
+        rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), 'en cours', '', '', '', '', '']);
         continue;
       }
       const n = nightMinutes(s);
       const flag = [holidayMinutes(s) ? 'Férié' : '', sundayMinutes(s) ? 'Dimanche' : ''].filter(Boolean).join(' + ');
-      rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), parisTime(s.end_at), formatHM(d), dec(d), dec(n), flag]);
-      minutes += d; night += n;
+      rows.push([keyToFr(key), DAY_NAMES[dayOfWeek(key)], parisTime(s.start_at), parisTime(s.end_at), s.pause_minutes || 0, formatHM(d), dec(d), dec(n), flag]);
+      minutes += d; night += n; pauses += s.pause_minutes || 0;
     }
-    rows.push(['Total', '', '', '', formatHM(minutes), dec(minutes), dec(night), '']);
+    rows.push(['Total', '', '', '', pauses, formatHM(minutes), dec(minutes), dec(night), '']);
     sheets.push({ name: sheetName(e.name, used), rows });
   }
 
@@ -271,7 +273,8 @@ export function buildExportSheets(employees, shifts, monthKey, now = new Date())
     ['Règles de calcul'],
     ['Pointage', "« J'arrive » et « Je pars » sont arrondis à la demi-heure la plus proche ; les heures corrigées à la main sont exactes."],
     ['Rattachement', "Un service compte pour le jour (et la semaine) de son arrivée, même s'il finit après minuit."],
-    ['Heures de nuit', 'Heures travaillées entre 22h et 7h.'],
+    ['Pauses', 'Pauses déclarées par les employés, déduites des heures travaillées (pas des heures de nuit, dimanche et férié, faute de connaître leur moment).'],
+    ['Heures de nuit', 'Heures de présence entre 22h et 7h.'],
     ['Dimanche / férié', 'Heures travaillées un dimanche ou un jour férié (jours fériés français).'],
     ['Au-delà de 35 h', 'Indicatif : heures au-delà de 35 h par semaine civile (lundi-dimanche), avant application de la convention collective.'],
     ['Services en cours', 'Services sans heure de départ : non comptés dans les totaux.'],
@@ -351,7 +354,7 @@ export function buildTimesheet(employee, shifts, monthKey) {
     const open = list.find((s) => !s.end_at);
     if (open) { days.push({ serial, start: null, end: null, pause: null, total: 0, note: `en cours depuis ${parisTime(open.start_at).replace(':', 'h')} (non compté)` }); continue; }
     const lastEnd = list.reduce((a, s) => (new Date(s.end_at) > new Date(a) ? s.end_at : a), list[0].end_at);
-    const worked = list.reduce((a, s) => a + durationMinutes(s), 0);
+    const worked = list.reduce((a, s) => a + durationMinutes(s), 0); // pauses déjà déduites
     const span = Math.round((new Date(lastEnd) - new Date(list[0].start_at)) / 60000);
     days.push({
       serial, start, end: parisDecimalHour(lastEnd),

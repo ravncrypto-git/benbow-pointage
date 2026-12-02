@@ -36,7 +36,7 @@ export async function updateEmployee(id, patch) {
 }
 
 // ---- Services ----
-const SHIFT_COLS = 'id,employee_id,start_at,end_at';
+const SHIFT_COLS = 'id,employee_id,start_at,end_at,pause_minutes';
 
 export async function listShifts({ from, to }) {
   return check(await sb.from('shifts').select(SHIFT_COLS).gte('start_at', from).lt('start_at', to).order('start_at'));
@@ -60,16 +60,22 @@ export async function clockOut(shiftId, actorName, endAt = new Date().toISOStrin
   return shift;
 }
 
-export async function createShift(employeeId, start_at, end_at, actorName) {
-  const shift = check(await sb.from('shifts').insert({ employee_id: employeeId, start_at, end_at }).select(SHIFT_COLS).single());
+export async function createShift(employeeId, start_at, end_at, actorName, pause_minutes = 0) {
+  const shift = check(await sb.from('shifts').insert({ employee_id: employeeId, start_at, end_at, pause_minutes }).select(SHIFT_COLS).single());
   await log(actorName, 'ajout', shift.id, { employee_id: employeeId, after: shift });
   return shift;
 }
 
-export async function updateShift(id, { start_at, end_at }, actorName) {
+export async function updateShift(id, { start_at, end_at, pause_minutes = 0 }, actorName) {
   const before = check(await sb.from('shifts').select(SHIFT_COLS).eq('id', id).single());
-  const shift = check(await sb.from('shifts').update({ start_at, end_at, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
+  const shift = check(await sb.from('shifts').update({ start_at, end_at, pause_minutes, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
   await log(actorName, 'modification', id, { employee_id: shift.employee_id, before, after: shift });
+  return shift;
+}
+
+export async function setPause(id, pause_minutes, actorName) {
+  const shift = check(await sb.from('shifts').update({ pause_minutes, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
+  await log(actorName, 'pause', id, { employee_id: shift.employee_id, after: shift });
   return shift;
 }
 

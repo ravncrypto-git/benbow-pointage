@@ -47,6 +47,12 @@
 
       <button id="clock-btn" class="big-btn"></button>
       <p id="clock-sub" class="muted center-text"></p>
+      <div id="pause-row" class="pause-row" hidden>
+        <span class="muted">Pause</span>
+        <button id="pause-minus" class="chip" aria-label="Enlever 15 minutes de pause">−</button>
+        <strong id="pause-value">aucune</strong>
+        <button id="pause-plus" class="chip" aria-label="Ajouter 15 minutes de pause">+</button>
+      </div>
 
       <div class="card week">
         <div class="row between">
@@ -120,6 +126,7 @@
       <h2 id="shift-title"></h2>
       <label>Arrivée <input id="shift-start" type="datetime-local" required></label>
       <label>Départ <input id="shift-end" type="datetime-local"></label>
+      <label>Pause (minutes) <input id="shift-pause" type="number" min="0" step="5" inputmode="numeric" placeholder="0"></label>
       <p class="muted small">Laisse « Départ » vide si tu es encore là.</p>
       <p id="shift-error" class="error" hidden></p>
       <div class="row gap">

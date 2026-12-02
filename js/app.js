@@ -189,12 +189,6 @@ function paintMe() {
   btn.classList.toggle('stop', ready && !!open);
   $('#add-shift').disabled = !ready;
   $('#clock-sub').textContent = open ? `Arrivé le ${parisDateFr(open.start_at)} à ${parisTime(open.start_at)}` : '';
-  $('#pause-row').hidden = !(ready && open);
-  if (open) {
-    $('#pause-value').textContent = pauseLabel(open.pause_minutes);
-    $('#pause-minus').disabled = pauseBusy || !open.pause_minutes;
-    $('#pause-plus').disabled = pauseBusy;
-  }
 
   const forgotten = open && isForgottenOpen(open);
   $('#forgot-banner').hidden = !forgotten;
@@ -221,23 +215,33 @@ function pauseLabel(min) {
   return min < 60 ? `${min} min` : formatHM(min);
 }
 
-// Pause pendant le service : +/- 15 min, enregistré tout de suite sur le service en cours.
-let pauseBusy = false;
-async function changePause(delta) {
-  const open = state.openShift;
-  if (pauseBusy || !open) return;
-  const next = Math.max(0, (open.pause_minutes || 0) + delta);
-  pauseBusy = true;
-  paintMe();
-  await safely(async () => {
-    const saved = await db.setPause(open.id, next, actorName());
-    if (state.openShift?.id === saved.id) state.openShift.pause_minutes = saved.pause_minutes;
+// « Je pars » : on demande la pause dans une petite fenêtre, puis on pointe le départ.
+let pauseCtx = null;
+function askPause(shift, endAt) {
+  pauseCtx = { shift, endAt };
+  const span = (new Date(endAt) - new Date(shift.start_at)) / 60000;
+  $('#pause-sub').textContent = `Départ à ${parisTime(endAt)}`;
+  document.querySelectorAll('#pause-choices button').forEach((b) => {
+    const min = Number(b.dataset.min);
+    b.disabled = min > 0 && min >= span;
   });
-  pauseBusy = false;
-  paintMe();
+  $('#pause-dialog').showModal();
 }
-$('#pause-plus').addEventListener('click', () => changePause(15));
-$('#pause-minus').addEventListener('click', () => changePause(-15));
+$('#pause-cancel').addEventListener('click', () => { pauseCtx = null; $('#pause-dialog').close(); });
+$('#pause-choices').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-min]');
+  if (!b || !pauseCtx) return;
+  const { shift, endAt } = pauseCtx;
+  pauseCtx = null; // un seul envoi même en cas de double appui
+  const pause = Number(b.dataset.min);
+  $('#pause-dialog').close();
+  $('#clock-btn').disabled = true;
+  await safely(async () => {
+    await db.clockOut(shift.id, actorName(), endAt, pause);
+    toast(`Départ noté à ${parisTime(endAt)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
+  });
+  await renderers.me();
+});
 
 $('#switch-btn').addEventListener('click', () => {
   state.me = null;
@@ -265,22 +269,11 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
-  const pause = state.openShift?.pause_minutes || 0;
-  if (state.openShift && validateShift({ start_at: state.openShift.start_at, end_at: roundedNow, pause_minutes: pause })) {
-    openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
-    $('#shift-end').value = toLocalInput(roundedNow);
-    showShiftError('La pause doit être plus courte que le service : corrige-la.');
-    return;
-  }
+  if (state.openShift) return askPause(state.openShift, roundedNow);
   btn.disabled = true;
   await safely(async () => {
-    if (state.openShift) {
-      await db.clockOut(state.openShift.id, actorName(), roundedNow);
-      toast(`Départ noté à ${parisTime(roundedNow)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
-    } else {
-      await db.clockIn(state.me.id, actorName(), roundedNow);
-      toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
-    }
+    await db.clockIn(state.me.id, actorName(), roundedNow);
+    toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
   });
   await renderers.me();
 });
@@ -483,7 +476,6 @@ $('#emp-add').addEventListener('submit', async (e) => {
 const ACTION_LABEL = {
   'arrivée': "a pointé l'arrivée de",
   'départ': 'a pointé le départ de',
-  'pause': 'a noté une pause pour',
   'ajout': 'a ajouté un service pour',
   'modification': 'a modifié un service de',
   'suppression': 'a supprimé un service de',

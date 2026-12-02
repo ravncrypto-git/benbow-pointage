@@ -67,9 +67,9 @@ button:disabled { opacity: .55; cursor: default; }
 .btn.primary { background: var(--accent); color: var(--accent-text); }
 .link { color: var(--muted); padding: 8px 0; text-align: left; font-size: 15px; }
 .link.danger { color: var(--stop); text-align: center; }
-.pause-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 0; }
-.pause-row strong { min-width: 70px; text-align: center; }
-.pause-row .chip { font-size: 18px; line-height: 1; padding: 6px 14px; }
+.pause-choices { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.pause-choices .wide { grid-column: 1 / -1; }
+.pause-choices button:disabled { opacity: .35; }
 .chip { padding: 7px 12px; border-radius: 999px; background: var(--line); font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 /* Qui suis-je */

@@ -53,16 +53,10 @@ export async function clockIn(employeeId, actorName, startAt = new Date().toISOS
   load().shifts.push(s); log(actorName, 'arrivée', s.id, { employee_id: employeeId, after: clone(s) }); save();
   return clone(s);
 }
-export async function clockOut(shiftId, actorName, endAt = new Date().toISOString()) {
+export async function clockOut(shiftId, actorName, endAt = new Date().toISOString(), pause_minutes = 0) {
   await simulate('clockOut');
-  const s = find(shiftId); s.end_at = endAt;
+  const s = find(shiftId); s.end_at = endAt; s.pause_minutes = pause_minutes;
   log(actorName, 'départ', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
-  return clone(s);
-}
-export async function setPause(id, pause_minutes, actorName) {
-  await simulate('setPause');
-  const s = find(id); s.pause_minutes = pause_minutes;
-  log(actorName, 'pause', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
   return clone(s);
 }
 export async function createShift(employeeId, start_at, end_at, actorName, pause_minutes = 0) {

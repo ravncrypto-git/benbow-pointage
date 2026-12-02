@@ -313,3 +313,54 @@ export function roundToHalfHour(date) {
   const step = 30 * 60000;
   return new Date(Math.round(date.getTime() / step) * step);
 }
+
+// ---- Fiche d'heure individuelle (modèle du patron) ----
+const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+/** Heure de Paris en décimal : 18h30 -> 18.5. */
+function parisDecimalHour(iso) {
+  const p = Object.fromEntries(hourFmt.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return Math.round((Number(p.hour) + Number(p.minute) / 60) * 100) / 100;
+}
+/** Numéro de date Excel (jours depuis le 30/12/1899). */
+function excelSerial(key) {
+  const [y, m, d] = keyParts(key);
+  return Date.UTC(y, m - 1, d) / 86400000 + 25569;
+}
+const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/**
+ * Une ligne par jour du mois : heure de début / fin (décimales), pause (h) = trous entre services,
+ * total journalier (h). Jour sans service : REPOS. Service en cours : non compté.
+ */
+export function buildTimesheet(employee, shifts, monthKey) {
+  const [y, m] = keyParts(monthKey);
+  const monthName = MONTH_NAMES[m - 1];
+  const mine = shiftsInMonth(shifts.filter((s) => s.employee_id === employee.id), monthKey);
+  const byDay = new Map();
+  for (const s of mine) {
+    const k = parisDateKey(s.start_at);
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(s);
+  }
+  const days = [];
+  for (let key = `${monthKey}-01`, last = lastDayOfMonth(monthKey); key <= last; key = addDaysKey(key, 1)) {
+    const list = byDay.get(key) || [];
+    const serial = excelSerial(key);
+    if (!list.length) { days.push({ serial, start: null, end: null, pause: null, total: 0, note: 'REPOS' }); continue; }
+    const start = parisDecimalHour(list[0].start_at);
+    const open = list.find((s) => !s.end_at);
+    if (open) { days.push({ serial, start: null, end: null, pause: null, total: 0, note: `en cours depuis ${parisTime(open.start_at).replace(':', 'h')} (non compté)` }); continue; }
+    const lastEnd = list.reduce((a, s) => (new Date(s.end_at) > new Date(a) ? s.end_at : a), list[0].end_at);
+    const worked = list.reduce((a, s) => a + durationMinutes(s), 0);
+    const span = Math.round((new Date(lastEnd) - new Date(list[0].start_at)) / 60000);
+    days.push({
+      serial, start, end: parisDecimalHour(lastEnd),
+      pause: toDecimalHours(span - worked), total: toDecimalHours(worked),
+      note: list.length > 1 ? `${list.length} services` : '',
+    });
+  }
+  const total = Math.round(days.reduce((a, d) => a + d.total, 0) * 100) / 100;
+  const label = `${cap(monthName)} ${y}`;
+  const who = employee.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\/:*?"<>|]/g, '').toUpperCase();
+  return { sheetName: label, title: `Mois de ${monthName.toUpperCase()}`, fileName: `Fiche d'heure ${who} - ${label}.xlsx`, days, total };
+}

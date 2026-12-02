@@ -4,7 +4,7 @@ import {
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
   parisDateKey, weekDays, weekSummary, roundToHalfHour,
 } from './logic.js';
-import { downloadMonthExcel } from './export.js';
+import { downloadMonthExcel, downloadTimesheet } from './export.js';
 
 const db = IS_CONFIGURED ? await import('./db.js') : await import('./db-demo.js');
 
@@ -351,7 +351,7 @@ renderers.recap = async () => {
   recap.loadedKey = null;
   $('#recap-download').disabled = true;
   $('#recap-month').value = monthKey;
-  $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Chargement…</td></tr>';
+  $('#recap-body').innerHTML = '<tr><td colspan="4" class="muted">Chargement…</td></tr>';
   try {
     const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadExportShifts(monthKey)]);
     if (token !== recap.req) return;
@@ -361,19 +361,27 @@ renderers.recap = async () => {
   } catch (e) {
     if (token !== recap.req) return;
     toast(e.message);
-    $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Impossible de charger ce mois. Réessaie.</td></tr>';
+    $('#recap-body').innerHTML = '<tr><td colspan="4" class="muted">Impossible de charger ce mois. Réessaie.</td></tr>';
     return;
   }
   $('#recap-download').disabled = false;
   const rows = buildExportSheets(recap.employees, recap.shifts, monthKey)[0].rows.slice(1);
-  const colorOf = Object.fromEntries(recap.employees.map((e) => [e.name, e.color]));
+  const empOf = Object.fromEntries(recap.employees.map((e) => [e.name, e]));
   $('#recap-body').innerHTML = rows.length
     ? rows.map(([name, count, , hm], i) => i === rows.length - 1
-        ? `<tr class="total"><td>Total</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
-        : `<tr><td><span class="dot" style="background:${escapeHtml(colorOf[name] || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
+        ? `<tr class="total"><td>Total</td><td class="num">${count}</td><td class="num">${hm}</td><td></td></tr>`
+        : `<tr><td><span class="dot" style="background:${escapeHtml(empOf[name]?.color || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td><td class="num"><button class="link sheet-btn" data-emp="${escapeHtml(empOf[name]?.id || '')}">Fiche</button></td></tr>`
       ).join('')
-    : '<tr><td colspan="3" class="muted">Personne pour l\'instant.</td></tr>';
+    : '<tr><td colspan="4" class="muted">Personne pour l\'instant.</td></tr>';
 };
+
+$('#recap-body').addEventListener('click', (e) => {
+  const btn = e.target.closest('.sheet-btn');
+  if (!btn || !recap.loadedKey) return;
+  if (!window.XLSX) { toast("L'outil Excel n'est pas encore chargé, réessaie."); return; }
+  const emp = recap.employees.find((x) => x.id === btn.dataset.emp);
+  if (emp) downloadTimesheet(emp, recap.shifts, recap.loadedKey);
+});
 
 $('#recap-month').addEventListener('change', (e) => {
   if (!e.target.value) return;

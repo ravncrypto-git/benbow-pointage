@@ -200,3 +200,30 @@ test('sundayMinutes et holidayMinutes', () => {
   assert.equal(holidayMinutes(s(1, 'a', '2026-11-10T21:00:00Z', '2026-11-11T01:00:00Z')), 120); // 10/11 22h -> 11/11 2h : 0h-2h fériées
   assert.equal(holidayMinutes(s(1, 'a', '2026-12-25T09:00:00Z', '2026-12-25T13:00:00Z')), 240);
 });
+
+import { buildTimesheet } from '../js/logic.js';
+
+test('buildTimesheet : fiche d\'heure du modèle (une ligne par jour du mois)', () => {
+  const emp = { id: 'n', name: 'Noé' };
+  const shifts = [
+    s(1, 'n', '2026-11-03T18:00:00Z', '2026-11-04T01:00:00Z'),          // mar 3 : 19h -> 2h
+    s(2, 'n', '2026-11-09T17:30:00Z', '2026-11-10T01:00:00Z'),          // lun 9 : 18h30 -> 2h
+    s(3, 'n', '2026-11-12T10:00:00Z', '2026-11-12T13:00:00Z'),          // jeu 12 : 11h-14h
+    s(4, 'n', '2026-11-12T17:00:00Z', '2026-11-12T22:00:00Z'),          //          + 18h-23h (pause 4h)
+    s(5, 'n', '2026-11-30T17:00:00Z', null),                            // lun 30 : en cours
+    s(6, 'x', '2026-11-03T18:00:00Z', '2026-11-04T01:00:00Z'),          // autre employé
+    s(7, 'n', '2026-10-31T18:00:00Z', '2026-11-01T01:00:00Z'),          // octobre : ignoré
+  ];
+  const t = buildTimesheet(emp, shifts, '2026-11');
+  assert.equal(t.sheetName, 'Novembre 2026');
+  assert.equal(t.title, 'Mois de NOVEMBRE');
+  assert.equal(t.fileName, "Fiche d'heure NOE - Novembre 2026.xlsx");
+  assert.equal(t.days.length, 30);
+  assert.equal(t.days[0].serial, 46327); // 01/11/2026 en date Excel
+  assert.deepEqual(t.days[0], { serial: 46327, start: null, end: null, pause: null, total: 0, note: 'REPOS' });
+  assert.deepEqual(t.days[2], { serial: 46329, start: 19, end: 2, pause: 0, total: 7, note: '' });
+  assert.deepEqual(t.days[8], { serial: 46335, start: 18.5, end: 2, pause: 0, total: 7.5, note: '' });
+  assert.deepEqual(t.days[11], { serial: 46338, start: 11, end: 23, pause: 4, total: 8, note: '2 services' });
+  assert.deepEqual(t.days[29], { serial: 46356, start: null, end: null, pause: null, total: 0, note: 'en cours depuis 18h00 (non compté)' });
+  assert.equal(t.total, 22.5);
+});

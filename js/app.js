@@ -2,7 +2,7 @@ import { APP_PASSWORD, IS_CONFIGURED } from './config.js';
 import {
   durationMinutes, formatHM, parisDateFr, parisTime, parisMonthKey,
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
-  parisDateKey, weekDays, weekSummary, roundToHalfHour, pauseAfterResume,
+  parisDateKey, weekDays, weekSummary, toMinute, pauseAfterResume,
 } from './logic.js';
 import { downloadMonthExcel, downloadTimesheet } from './export.js';
 import { notifState, enableNotifications, disableNotifications, syncServiceNotification, clearServiceNotification } from './notify.js';
@@ -298,9 +298,9 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
-  const roundedNow = roundToHalfHour(new Date()).toISOString();
-  if (state.openShift && new Date(roundedNow) <= new Date(state.openShift.start_at)) {
-    // Heures arrondies à la demi-heure : le départ tomberait avant (ou pile sur) l'arrivée.
+  const nowMinute = toMinute(new Date()).toISOString();
+  if (state.openShift && new Date(nowMinute) <= new Date(state.openShift.start_at)) {
+    // Départ dans la même minute que l'arrivée : rien à compter.
     openShiftDialog({ shift: state.openShift, employeeId: state.me.id });
     $('#shift-error').textContent = 'Tu viens de pointer ton arrivée : corrige les heures ou supprime ce service.';
     $('#shift-error').hidden = false;
@@ -308,9 +308,9 @@ $('#clock-btn').addEventListener('click', async () => {
   }
   const open = state.openShift;
   const pause = open ? pauseAfterResume(open) : 0; // une pause en cours se termine au départ
-  if (open && validateShift({ start_at: open.start_at, end_at: roundedNow, pause_minutes: pause })) {
+  if (open && validateShift({ start_at: open.start_at, end_at: nowMinute, pause_minutes: pause })) {
     openShiftDialog({ shift: open, employeeId: state.me.id });
-    $('#shift-end').value = toLocalInput(roundedNow);
+    $('#shift-end').value = toLocalInput(nowMinute);
     $('#shift-pause').value = String(pause);
     showShiftError('La pause doit être plus courte que le service : corrige-la.');
     return;
@@ -318,11 +318,11 @@ $('#clock-btn').addEventListener('click', async () => {
   btn.disabled = true;
   await safely(async () => {
     if (open) {
-      await db.clockOut(open.id, actorName(), roundedNow, pause);
-      toast(`Départ noté à ${parisTime(roundedNow)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
+      await db.clockOut(open.id, actorName(), nowMinute, pause);
+      toast(`Départ noté à ${parisTime(nowMinute)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
     } else {
-      await db.clockIn(state.me.id, actorName(), roundedNow);
-      toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
+      await db.clockIn(state.me.id, actorName(), nowMinute);
+      toast(`Arrivée notée à ${parisTime(nowMinute)}. Bon service !`);
     }
   });
   await renderers.me();
@@ -343,7 +343,7 @@ function openShiftDialog({ shift = null, employeeId, onDone = () => renderers.me
   dialogCtx = { shift, employeeId, onDone };
   $('#shift-title').textContent = shift ? 'Modifier le service' : 'Ajouter un service';
   const now = new Date();
-  now.setMinutes(Math.floor(now.getMinutes() / 5) * 5, 0, 0);
+  now.setSeconds(0, 0);
   $('#shift-start').value = toLocalInput(shift ? shift.start_at : now.toISOString());
   $('#shift-end').value = shift?.end_at ? toLocalInput(shift.end_at) : '';
   $('#shift-pause').value = shift?.pause_minutes ? String(shift.pause_minutes) : '';

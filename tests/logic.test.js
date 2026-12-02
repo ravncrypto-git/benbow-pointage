@@ -163,15 +163,12 @@ test('weekSummary', () => {
   assert.equal(w.count, 2);       // services terminés
 });
 
-import { roundToHalfHour } from '../js/logic.js';
+import { toMinute } from '../js/logic.js';
 
-test('roundToHalfHour : à la demi-heure la plus proche', () => {
-  const r = (iso) => roundToHalfHour(new Date(iso)).toISOString();
-  assert.equal(r('2026-11-22T17:14:59Z'), '2026-11-22T17:00:00.000Z'); // 18h14 -> 18h00
-  assert.equal(r('2026-11-22T17:15:00Z'), '2026-11-22T17:30:00.000Z'); // 18h15 -> 18h30
-  assert.equal(r('2026-11-22T17:44:00Z'), '2026-11-22T17:30:00.000Z'); // 18h44 -> 18h30
-  assert.equal(r('2026-11-22T17:46:00Z'), '2026-11-22T18:00:00.000Z'); // 18h46 -> 19h00
-  assert.equal(r('2026-11-22T22:50:00Z'), '2026-11-22T23:00:00.000Z'); // 23h50 -> minuit
+test('toMinute : heure exacte à la minute (secondes retirées)', () => {
+  const r = (iso) => toMinute(new Date(iso)).toISOString();
+  assert.equal(r('2026-11-22T17:14:59Z'), '2026-11-22T17:14:00.000Z'); // 18h14
+  assert.equal(r('2026-11-22T17:46:01Z'), '2026-11-22T17:46:00.000Z'); // 18h46
   assert.equal(r('2026-11-22T17:30:00Z'), '2026-11-22T17:30:00.000Z');
 });
 
@@ -246,12 +243,12 @@ test('pause : déduite de la durée, validée, et reportée dans la fiche d\'heu
 
 import { pauseAfterResume } from '../js/logic.js';
 
-test('pauseAfterResume : ajoute la pause en cours (arrondie à 5 min) au total', () => {
+test('pauseAfterResume : ajoute la pause en cours (à la minute) au total', () => {
   const sh = { pause_minutes: 15, pause_started_at: '2026-11-03T20:00:00Z' };
-  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:22:00Z')), 35);  // 22 -> 20 min
-  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:23:00Z')), 40);  // 23 -> 25 min
+  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:22:00Z')), 37);  // 22 min
+  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:23:40Z')), 39);  // 23 min 40 s -> 24 min
   assert.equal(pauseAfterResume({ pause_minutes: 0, pause_started_at: null }, new Date()), 0);
-  assert.equal(pauseAfterResume({ pause_started_at: '2026-11-03T20:00:00Z' }, new Date('2026-11-03T20:01:00Z')), 0);
+  assert.equal(pauseAfterResume({ pause_started_at: '2026-11-03T20:00:00Z' }, new Date('2026-11-03T20:01:00Z')), 1);
 });
 
 import { serviceNotification } from '../js/logic.js';

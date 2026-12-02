@@ -271,7 +271,7 @@ export function buildExportSheets(employees, shifts, monthKey, now = new Date())
     ['Généré le', `${parisDateFr(now.toISOString())} à ${parisTime(now.toISOString())}`],
     [],
     ['Règles de calcul'],
-    ['Pointage', "« J'arrive » et « Je pars » sont arrondis à la demi-heure la plus proche ; les heures corrigées à la main sont exactes."],
+    ['Pointage', "« J'arrive », « Je pars » et les pauses sont notés à la minute près, sans arrondi."],
     ['Rattachement', "Un service compte pour le jour (et la semaine) de son arrivée, même s'il finit après minuit."],
     ['Pauses', 'Pauses déclarées par les employés, déduites des heures travaillées (pas des heures de nuit, dimanche et férié, faute de connaître leur moment).'],
     ['Heures de nuit', 'Heures de présence entre 22h et 7h.'],
@@ -311,10 +311,9 @@ export function weekSummary(shifts, dayKeys) {
   };
 }
 
-/** Arrondit à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30). */
-export function roundToHalfHour(date) {
-  const step = 30 * 60000;
-  return new Date(Math.round(date.getTime() / step) * step);
+/** Heure exacte à la minute : on retire seulement les secondes (18h14m59s → 18h14). */
+export function toMinute(date) {
+  return new Date(Math.floor(date.getTime() / 60000) * 60000);
 }
 
 // ---- Fiche d'heure individuelle (modèle du patron) ----
@@ -368,12 +367,12 @@ export function buildTimesheet(employee, shifts, monthKey) {
   return { sheetName: label, title: `Mois de ${monthName.toUpperCase()}`, fileName: `Fiche d'heure ${who} - ${label}.xlsx`, days, total };
 }
 
-/** Pause totale (min) une fois la pause en cours terminée à `now` (durée arrondie à 5 min). */
+/** Pause totale (min) une fois la pause en cours terminée à `now` (à la minute près). */
 export function pauseAfterResume(shift, now = new Date()) {
   const base = shift.pause_minutes || 0;
   if (!shift.pause_started_at) return base;
   const running = Math.max(0, (now - new Date(shift.pause_started_at)) / 60000);
-  return base + Math.round(running / 5) * 5;
+  return base + Math.round(running);
 }
 
 /** Texte de la notification « service en cours » (null si pas de service ouvert). */

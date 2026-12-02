@@ -55,8 +55,20 @@ export async function clockIn(employeeId, actorName, startAt = new Date().toISOS
 }
 export async function clockOut(shiftId, actorName, endAt = new Date().toISOString(), pause_minutes = 0) {
   await simulate('clockOut');
-  const s = find(shiftId); s.end_at = endAt; s.pause_minutes = pause_minutes;
+  const s = find(shiftId); s.end_at = endAt; s.pause_minutes = pause_minutes; s.pause_started_at = null;
   log(actorName, 'départ', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
+  return clone(s);
+}
+export async function startPause(id, actorName, at = new Date().toISOString()) {
+  await simulate('startPause');
+  const s = find(id); s.pause_started_at = at;
+  log(actorName, 'pause', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
+  return clone(s);
+}
+export async function endPause(id, pause_minutes, actorName) {
+  await simulate('endPause');
+  const s = find(id); s.pause_minutes = pause_minutes; s.pause_started_at = null;
+  log(actorName, 'reprise', s.id, { employee_id: s.employee_id, after: clone(s) }); save();
   return clone(s);
 }
 export async function createShift(employeeId, start_at, end_at, actorName, pause_minutes = 0) {
@@ -72,7 +84,7 @@ export async function updateShift(id, { start_at, end_at, pause_minutes = 0 }, a
   if (!end_at && load().shifts.some((x) => x.id !== id && x.employee_id === s.employee_id && !x.end_at)) {
     throw new Error('Tu as déjà un service en cours.');
   }
-  Object.assign(s, { start_at, end_at, pause_minutes });
+  Object.assign(s, { start_at, end_at, pause_minutes }); if (end_at) s.pause_started_at = null;
   log(actorName, 'modification', id, { employee_id: s.employee_id, before, after: clone(s) }); save();
   return clone(s);
 }

@@ -367,3 +367,11 @@ export function buildTimesheet(employee, shifts, monthKey) {
   const who = employee.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\/:*?"<>|]/g, '').toUpperCase();
   return { sheetName: label, title: `Mois de ${monthName.toUpperCase()}`, fileName: `Fiche d'heure ${who} - ${label}.xlsx`, days, total };
 }
+
+/** Pause totale (min) une fois la pause en cours terminée à `now` (durée arrondie à 5 min). */
+export function pauseAfterResume(shift, now = new Date()) {
+  const base = shift.pause_minutes || 0;
+  if (!shift.pause_started_at) return base;
+  const running = Math.max(0, (now - new Date(shift.pause_started_at)) / 60000);
+  return base + Math.round(running / 5) * 5;
+}

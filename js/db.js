@@ -36,7 +36,7 @@ export async function updateEmployee(id, patch) {
 }
 
 // ---- Services ----
-const SHIFT_COLS = 'id,employee_id,start_at,end_at,pause_minutes';
+const SHIFT_COLS = 'id,employee_id,start_at,end_at,pause_minutes,pause_started_at';
 
 export async function listShifts({ from, to }) {
   return check(await sb.from('shifts').select(SHIFT_COLS).gte('start_at', from).lt('start_at', to).order('start_at'));
@@ -55,8 +55,21 @@ export async function clockIn(employeeId, actorName, startAt = new Date().toISOS
 }
 
 export async function clockOut(shiftId, actorName, endAt = new Date().toISOString(), pause_minutes = 0) {
-  const shift = check(await sb.from('shifts').update({ end_at: endAt, pause_minutes, updated_at: new Date().toISOString() }).eq('id', shiftId).select(SHIFT_COLS).single());
+  const shift = check(await sb.from('shifts').update({ end_at: endAt, pause_minutes, pause_started_at: null, updated_at: new Date().toISOString() }).eq('id', shiftId).select(SHIFT_COLS).single());
   await log(actorName, 'départ', shift.id, { employee_id: shift.employee_id, after: shift });
+  return shift;
+}
+
+// Pause : début (pause_started_at) puis reprise (durée ajoutée à pause_minutes).
+export async function startPause(id, actorName, at = new Date().toISOString()) {
+  const shift = check(await sb.from('shifts').update({ pause_started_at: at, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
+  await log(actorName, 'pause', id, { employee_id: shift.employee_id, after: shift });
+  return shift;
+}
+
+export async function endPause(id, pause_minutes, actorName) {
+  const shift = check(await sb.from('shifts').update({ pause_minutes, pause_started_at: null, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
+  await log(actorName, 'reprise', id, { employee_id: shift.employee_id, after: shift });
   return shift;
 }
 
@@ -68,7 +81,7 @@ export async function createShift(employeeId, start_at, end_at, actorName, pause
 
 export async function updateShift(id, { start_at, end_at, pause_minutes = 0 }, actorName) {
   const before = check(await sb.from('shifts').select(SHIFT_COLS).eq('id', id).single());
-  const shift = check(await sb.from('shifts').update({ start_at, end_at, pause_minutes, updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
+  const shift = check(await sb.from('shifts').update({ start_at, end_at, pause_minutes, ...(end_at ? { pause_started_at: null } : {}), updated_at: new Date().toISOString() }).eq('id', id).select(SHIFT_COLS).single());
   await log(actorName, 'modification', id, { employee_id: shift.employee_id, before, after: shift });
   return shift;
 }

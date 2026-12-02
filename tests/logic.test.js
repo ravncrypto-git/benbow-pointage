@@ -243,3 +243,13 @@ test('pause : déduite de la durée, validée, et reportée dans la fiche d\'heu
   assert.deepEqual(detail[0].slice(0, 6), ['Date', 'Jour', 'Arrivée', 'Départ', 'Pause (min)', 'Durée (hh:mm)']);
   assert.deepEqual(detail[1].slice(2, 7), ['19:00', '02:00', 30, '6h30', 6.5]);
 });
+
+import { pauseAfterResume } from '../js/logic.js';
+
+test('pauseAfterResume : ajoute la pause en cours (arrondie à 5 min) au total', () => {
+  const sh = { pause_minutes: 15, pause_started_at: '2026-11-03T20:00:00Z' };
+  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:22:00Z')), 35);  // 22 -> 20 min
+  assert.equal(pauseAfterResume(sh, new Date('2026-11-03T20:23:00Z')), 40);  // 23 -> 25 min
+  assert.equal(pauseAfterResume({ pause_minutes: 0, pause_started_at: null }, new Date()), 0);
+  assert.equal(pauseAfterResume({ pause_started_at: '2026-11-03T20:00:00Z' }, new Date('2026-11-03T20:01:00Z')), 0);
+});

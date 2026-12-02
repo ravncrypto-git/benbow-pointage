@@ -2,7 +2,7 @@ import { APP_PASSWORD, IS_CONFIGURED } from './config.js';
 import {
   durationMinutes, formatHM, parisDateFr, parisTime, parisMonthKey,
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
-  parisDateKey, weekDays, weekSummary, roundToHalfHour,
+  parisDateKey, weekDays, weekSummary, roundToHalfHour, pauseAfterResume,
 } from './logic.js';
 import { downloadMonthExcel, downloadTimesheet } from './export.js';
 
@@ -188,7 +188,16 @@ function paintMe() {
   btn.textContent = meStatus === 'loading' ? '…' : meStatus === 'error' ? 'Réessayer' : open ? 'Je pars' : "J'arrive";
   btn.classList.toggle('stop', ready && !!open);
   $('#add-shift').disabled = !ready;
-  $('#clock-sub').textContent = open ? `Arrivé le ${parisDateFr(open.start_at)} à ${parisTime(open.start_at)}` : '';
+  const pauseBtn = $('#pause-btn');
+  const paused = !!open?.pause_started_at;
+  pauseBtn.hidden = !(ready && open);
+  pauseBtn.disabled = pauseBusy;
+  pauseBtn.textContent = paused ? 'Reprendre' : 'Pause';
+  pauseBtn.classList.toggle('paused', paused);
+  let sub = '';
+  if (open && paused) sub = `En pause depuis ${parisTime(open.pause_started_at)}`;
+  else if (open) sub = `Arrivé le ${parisDateFr(open.start_at)} à ${parisTime(open.start_at)}${open.pause_minutes ? ` · pause ${pauseLabel(open.pause_minutes)}` : ''}`;
+  $('#clock-sub').textContent = sub;
 
   const forgotten = open && isForgottenOpen(open);
   $('#forgot-banner').hidden = !forgotten;
@@ -215,31 +224,24 @@ function pauseLabel(min) {
   return min < 60 ? `${min} min` : formatHM(min);
 }
 
-// « Je pars » : on demande la pause dans une petite fenêtre, puis on pointe le départ.
-let pauseCtx = null;
-function askPause(shift, endAt) {
-  pauseCtx = { shift, endAt };
-  const span = (new Date(endAt) - new Date(shift.start_at)) / 60000;
-  $('#pause-sub').textContent = `Départ à ${parisTime(endAt)}`;
-  document.querySelectorAll('#pause-choices button').forEach((b) => {
-    const min = Number(b.dataset.min);
-    b.disabled = min > 0 && min >= span;
-  });
-  $('#pause-dialog').showModal();
-}
-$('#pause-cancel').addEventListener('click', () => { pauseCtx = null; $('#pause-dialog').close(); });
-$('#pause-choices').addEventListener('click', async (e) => {
-  const b = e.target.closest('button[data-min]');
-  if (!b || !pauseCtx) return;
-  const { shift, endAt } = pauseCtx;
-  pauseCtx = null; // un seul envoi même en cas de double appui
-  const pause = Number(b.dataset.min);
-  $('#pause-dialog').close();
-  $('#clock-btn').disabled = true;
+// Bouton Pause / Reprendre : la durée est calculée toute seule et ajoutée au service.
+let pauseBusy = false;
+$('#pause-btn').addEventListener('click', async () => {
+  const open = state.openShift;
+  if (pauseBusy || !open || meStatus !== 'ready') return;
+  pauseBusy = true;
+  paintMe();
   await safely(async () => {
-    await db.clockOut(shift.id, actorName(), endAt, pause);
-    toast(`Départ noté à ${parisTime(endAt)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
+    if (open.pause_started_at) {
+      const total = pauseAfterResume(open);
+      await db.endPause(open.id, total, actorName());
+      toast(`Bon retour ! Pause du service : ${pauseLabel(total)}.`);
+    } else {
+      await db.startPause(open.id, actorName());
+      toast('Bonne pause !');
+    }
   });
+  pauseBusy = false;
   await renderers.me();
 });
 
@@ -269,11 +271,24 @@ $('#clock-btn').addEventListener('click', async () => {
     $('#shift-error').hidden = false;
     return;
   }
-  if (state.openShift) return askPause(state.openShift, roundedNow);
+  const open = state.openShift;
+  const pause = open ? pauseAfterResume(open) : 0; // une pause en cours se termine au départ
+  if (open && validateShift({ start_at: open.start_at, end_at: roundedNow, pause_minutes: pause })) {
+    openShiftDialog({ shift: open, employeeId: state.me.id });
+    $('#shift-end').value = toLocalInput(roundedNow);
+    $('#shift-pause').value = String(pause);
+    showShiftError('La pause doit être plus courte que le service : corrige-la.');
+    return;
+  }
   btn.disabled = true;
   await safely(async () => {
-    await db.clockIn(state.me.id, actorName(), roundedNow);
-    toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
+    if (open) {
+      await db.clockOut(open.id, actorName(), roundedNow, pause);
+      toast(`Départ noté à ${parisTime(roundedNow)}${pause ? `, pause ${pauseLabel(pause)}` : ''}. Bonne soirée !`);
+    } else {
+      await db.clockIn(state.me.id, actorName(), roundedNow);
+      toast(`Arrivée notée à ${parisTime(roundedNow)}. Bon service !`);
+    }
   });
   await renderers.me();
 });
@@ -476,6 +491,8 @@ $('#emp-add').addEventListener('submit', async (e) => {
 const ACTION_LABEL = {
   'arrivée': "a pointé l'arrivée de",
   'départ': 'a pointé le départ de',
+  'pause': 'a démarré une pause pour',
+  'reprise': 'a terminé la pause de',
   'ajout': 'a ajouté un service pour',
   'modification': 'a modifié un service de',
   'suppression': 'a supprimé un service de',

@@ -14,6 +14,7 @@ create table if not exists shifts (
   start_at timestamptz not null,
   end_at timestamptz,
   pause_minutes integer not null default 0 check (pause_minutes >= 0),
+  pause_started_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint end_after_start check (end_at is null or end_at > start_at)

@@ -45,7 +45,10 @@
         <button id="forgot-fix" class="chip">Corriger</button>
       </div>
 
-      <button id="clock-btn" class="big-btn"></button>
+      <div class="clock-row">
+        <button id="pause-btn" class="big-btn pause" hidden>Pause</button>
+        <button id="clock-btn" class="big-btn"></button>
+      </div>
       <p id="clock-sub" class="muted center-text"></p>
 
       <div class="card week">
@@ -129,24 +132,6 @@
       </div>
       <button type="button" id="shift-delete" class="link danger">Supprimer ce service</button>
     </form>
-  </dialog>
-
-  <!-- Pause demandée au départ -->
-  <dialog id="pause-dialog">
-    <div class="stack">
-      <h2>Combien de temps de pause ?</h2>
-      <p id="pause-sub" class="muted small"></p>
-      <div id="pause-choices" class="pause-choices">
-        <button type="button" class="btn primary wide" data-min="0">Pas de pause</button>
-        <button type="button" class="btn" data-min="15">15 min</button>
-        <button type="button" class="btn" data-min="30">30 min</button>
-        <button type="button" class="btn" data-min="45">45 min</button>
-        <button type="button" class="btn" data-min="60">1 h</button>
-        <button type="button" class="btn" data-min="90">1 h 30</button>
-        <button type="button" class="btn" data-min="120">2 h</button>
-      </div>
-      <button type="button" id="pause-cancel" class="link">Annuler (je ne pars pas)</button>
-    </div>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>

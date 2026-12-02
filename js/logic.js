@@ -375,3 +375,15 @@ export function pauseAfterResume(shift, now = new Date()) {
   const running = Math.max(0, (now - new Date(shift.pause_started_at)) / 60000);
   return base + Math.round(running / 5) * 5;
 }
+
+/** Texte de la notification « service en cours » (null si pas de service ouvert). */
+export function serviceNotification(shift) {
+  if (!shift || shift.end_at) return null;
+  const start = parisTime(shift.start_at);
+  if (shift.pause_started_at) {
+    return { title: `En pause depuis ${parisTime(shift.pause_started_at)}`, body: `Service commencé à ${start}. Pense à « Reprendre » en revenant.` };
+  }
+  const p = shift.pause_minutes || 0;
+  const pause = p ? `Pause déjà prise : ${p < 60 ? `${p} min` : formatHM(p)}. ` : '';
+  return { title: `En service depuis ${start}`, body: `${pause}Appuie pour ouvrir le pointage.` };
+}

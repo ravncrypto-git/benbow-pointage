@@ -253,3 +253,16 @@ test('pauseAfterResume : ajoute la pause en cours (arrondie à 5 min) au total',
   assert.equal(pauseAfterResume({ pause_minutes: 0, pause_started_at: null }, new Date()), 0);
   assert.equal(pauseAfterResume({ pause_started_at: '2026-11-03T20:00:00Z' }, new Date('2026-11-03T20:01:00Z')), 0);
 });
+
+import { serviceNotification } from '../js/logic.js';
+
+test('serviceNotification : texte de la notification de service', () => {
+  assert.equal(serviceNotification(null), null);
+  assert.equal(serviceNotification({ start_at: '2026-11-03T18:00:00Z', end_at: '2026-11-04T01:00:00Z' }), null);
+  assert.deepEqual(serviceNotification({ start_at: '2026-11-03T18:00:00Z', end_at: null, pause_minutes: 0 }),
+    { title: 'En service depuis 19:00', body: 'Appuie pour ouvrir le pointage.' });
+  assert.deepEqual(serviceNotification({ start_at: '2026-11-03T18:00:00Z', end_at: null, pause_minutes: 20 }),
+    { title: 'En service depuis 19:00', body: 'Pause déjà prise : 20 min. Appuie pour ouvrir le pointage.' });
+  assert.deepEqual(serviceNotification({ start_at: '2026-11-03T18:00:00Z', end_at: null, pause_minutes: 0, pause_started_at: '2026-11-03T20:10:00Z' }),
+    { title: 'En pause depuis 21:10', body: 'Service commencé à 19:00. Pense à « Reprendre » en revenant.' });
+});

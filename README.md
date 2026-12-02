@@ -82,6 +82,7 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
 - **L'Excel du mois** : onglets *Totaux* (heures, dont nuit 22h-7h, dimanche, jours fériés), *Par semaine* (avec les heures au-delà de 35 h, à titre indicatif), un onglet par employé, et *Infos* (règles de calcul). Aucune paie n'est calculée : le comptable applique la convention collective.
 - **La fiche d'heure** (bouton *Fiche* dans le Récap) : une ligne par jour du mois avec heure de début, heure de fin (en décimal : 18,5 = 18h30), pause, total journalier et « REPOS » les jours sans service. Les formules Excel restent actives : si tu tapes une pause (ex. 0,5), le total se recalcule.
 - **Pause** : pendant le service, deux boutons « Pause » (devient « Reprendre ») et « Je pars ». La durée est calculée toute seule (arrondie à 5 min), déduite des heures partout, et se corrige en touchant le service.
+- **Notifications** : bouton « Activer les notifications » sur la page de chaque employé. Pendant le service, une notification « En service depuis 19:00 » reste affichée (« En pause depuis… » pendant une pause) et disparaît au départ. Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil (iOS 16.4 ou plus).
 - **Heures arrondies** : « J'arrive » et « Je pars » notent l'heure à la demi-heure la plus proche (18h14 → 18h00, 18h15 → 18h30).
 - **Accès au Récap** : bouton « Récap du mois » sur l'écran « Qui suis-je ? », ou directement `ton-site/#recap` (à mettre en favori).
 

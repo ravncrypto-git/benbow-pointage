@@ -5,6 +5,7 @@ import {
   parisDateKey, weekDays, weekSummary, roundToHalfHour, pauseAfterResume,
 } from './logic.js';
 import { downloadMonthExcel, downloadTimesheet } from './export.js';
+import { notifState, enableNotifications, disableNotifications, syncServiceNotification, clearServiceNotification } from './notify.js';
 
 const db = IS_CONFIGURED ? await import('./db.js') : await import('./db-demo.js');
 
@@ -184,6 +185,8 @@ function paintMe() {
   const btn = $('#clock-btn');
   const open = state.openShift;
   const ready = meStatus === 'ready';
+  paintNotif();
+  if (ready) syncServiceNotification(open, state.me.name);
   btn.disabled = meStatus === 'loading';
   btn.textContent = meStatus === 'loading' ? '…' : meStatus === 'error' ? 'Réessayer' : open ? 'Je pars' : "J'arrive";
   btn.classList.toggle('stop', ready && !!open);
@@ -245,7 +248,39 @@ $('#pause-btn').addEventListener('click', async () => {
   await renderers.me();
 });
 
+// ---------- Notifications ----------
+const NOTIF_UI = {
+  off: ['Une notification pendant ton service ?', 'Activer les notifications'],
+  on: ['Notifications activées', 'Désactiver'],
+  denied: ['Notifications bloquées : autorise-les dans les réglages du navigateur pour ce site.', null],
+  'ios-install': ["Sur iPhone : Partager, puis « Sur l'écran d'accueil », et ouvre Benbow depuis l'icône pour avoir les notifications.", null],
+  unsupported: [null, null],
+};
+function paintNotif() {
+  const st = notifState();
+  const [text, btn] = NOTIF_UI[st];
+  $('#notif-box').hidden = !text;
+  $('#notif-text').textContent = text || '';
+  $('#notif-btn').hidden = !btn;
+  $('#notif-btn').textContent = btn || '';
+  $('#notif-btn').dataset.state = st;
+}
+$('#notif-btn').addEventListener('click', async () => {
+  if ($('#notif-btn').dataset.state === 'on') {
+    await disableNotifications();
+    toast('Notifications désactivées.');
+  } else {
+    const st = await enableNotifications();
+    if (st === 'on') {
+      toast(state.openShift ? 'Notifications activées.' : 'Notifications activées : elle apparaîtra à ton arrivée.');
+      await syncServiceNotification(state.openShift, state.me?.name || '');
+    } else if (st === 'denied') toast('Notifications refusées.');
+  }
+  paintNotif();
+});
+
 $('#switch-btn').addEventListener('click', () => {
+  clearServiceNotification();
   state.me = null;
   store.del(K_ME);
   show('who');

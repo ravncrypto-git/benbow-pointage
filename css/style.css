@@ -166,3 +166,22 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .emp-block.archived { opacity: .5; }
 .emp-pin { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .emp-pin .link { padding: 4px 0; font-size: 14px; }
+
+/* Frise de la journée */
+.timeline { display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; }
+.tl-axis { position: relative; height: 16px; margin-left: 0; font-size: 11px; color: var(--muted); }
+.tl-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tl-axis span:first-child { transform: none; }
+.tl-axis span:last-child { transform: translateX(-100%); }
+.tl-row { display: flex; flex-direction: column; gap: 4px; }
+.tl-name { font-weight: 650; font-size: 15px; display: flex; align-items: center; }
+.tl-track {
+  position: relative; height: 26px; border-radius: 8px; background: var(--bg);
+  background-image: linear-gradient(90deg, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
+}
+.tl-bar { position: absolute; top: 3px; bottom: 3px; min-width: 6px; border-radius: 6px; padding: 0; overflow: hidden; }
+.tl-bar.open { border-top-right-radius: 0; border-bottom-right-radius: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, rgba(0,0,0,.35)); mask-image: linear-gradient(90deg, #000 85%, rgba(0,0,0,.35)); }
+.tl-pause { position: absolute; top: 0; bottom: 0; right: 0;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.65) 0 4px, transparent 4px 8px); }
+.tl-label { font-size: 13px; }

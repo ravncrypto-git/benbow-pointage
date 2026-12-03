@@ -126,7 +126,16 @@
         <button data-tab="history">Historique</button>
       </nav>
 
-      <div data-panel="day" class="panel"></div>
+      <div data-panel="day" class="panel">
+        <div class="row between">
+          <button id="day-prev" class="chip" aria-label="Jour précédent">‹</button>
+          <strong id="day-label"></strong>
+          <button id="day-next" class="chip" aria-label="Jour suivant">›</button>
+        </div>
+        <button id="day-today" class="link" style="text-align:center">Aujourd'hui</button>
+        <div id="day-timeline" class="card timeline"></div>
+        <p class="muted small">Touchez une barre pour corriger le service.</p>
+      </div>
 
       <div data-panel="month" class="panel"></div>
 

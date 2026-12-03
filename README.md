@@ -5,7 +5,9 @@ et que le patron télécharge l'Excel du mois pour le comptable.
 
 - Mot de passe commun → « Qui suis-je ? » → **J'arrive / Je pars**
 - On corrige soi-même un oubli ou une erreur (toucher un service, ou « + J'ai oublié de pointer »)
-- **Récap** : total par employé, bouton **Télécharger Excel** (tout le monde), bouton **Fiche** par employé (fiche d'heure du mois), gestion des employés, historique
+- **Récap du mois** : les heures de chacun, rien d'autre
+- **Page Didier** (protégée par un code) : frise de la journée, mois (heures, signatures, Excel, fiches), employés, historique
+- **Signature des heures** : Didier demande, chaque employé vérifie et signe ses heures du mois sur son téléphone
 
 Coût : 0 € (Supabase + Cloudflare Pages gratuits), hors nom de domaine.
 
@@ -76,19 +78,44 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
   « Restore » dans Supabase le relance.
 - **Sécurité** : volontairement légère. Le mot de passe protège des curieux, pas d'un
   informaticien motivé. Pour le changer : `js/config.js` puis `git push`.
-- **Modifier un employé** : Récap → Gérer les employés (renommer, couleur, retirer/réactiver).
+- **Modifier un employé** : Didier → Employés (renommer, couleur, retirer/réactiver).
   Un employé retiré reste dans les Excel des mois où il a travaillé.
 - **Un service compte pour le jour où il commence** (18h → 2h = la soirée du début).
 - **L'Excel du mois** : onglets *Totaux* (heures, dont nuit 22h-7h, dimanche, jours fériés), *Par semaine* (avec les heures au-delà de 35 h, à titre indicatif), un onglet par employé, et *Infos* (règles de calcul). Aucune paie n'est calculée : le comptable applique la convention collective.
-- **La fiche d'heure** (bouton *Fiche* dans le Récap) : une ligne par jour du mois avec heure de début, heure de fin (en décimal : 18,5 = 18h30), pause, total journalier et « REPOS » les jours sans service. Les formules Excel restent actives : si tu tapes une pause (ex. 0,5), le total se recalcule.
+- **La fiche d'heure** (Didier → Mois → *Fiche*) : une ligne par jour du mois avec heure de début, heure de fin (en décimal : 18,5 = 18h30), pause, total journalier et « REPOS » les jours sans service. Les formules Excel restent actives : si tu tapes une pause (ex. 0,5), le total se recalcule.
 - **Heures à la minute** : « J'arrive », « Je pars » et les pauses sont notés à la minute près, sans arrondi.
 - **Pause** : pendant le service, deux boutons « Pause » (devient « Reprendre ») et « Je pars ». La durée est calculée toute seule, déduite des heures partout, et se corrige en touchant le service.
 - **Notifications** : bouton « Activer les notifications » sur la page de chaque employé. Pendant le service, une notification « En service depuis 19:00 » reste affichée (« En pause depuis… » pendant une pause) et disparaît au départ. Sur iPhone, il faut d'abord ajouter le site à l'écran d'accueil (iOS 16.4 ou plus).
 - **Accès au Récap** : bouton « Récap du mois » sur l'écran « Qui suis-je ? », ou directement `ton-site/#recap` (à mettre en favori).
 
+## Page Didier
+Lien « Didier → » sur l'écran « Qui suis-je ? ». Le code Didier est demandé, puis la page reste ouverte
+sur cet onglet du navigateur jusqu'à « Verrouiller ». 5 codes faux de suite = 15 minutes d'attente.
+- **Journée** : une barre par employé, de l'arrivée au départ (journée de 6h à 6h). Toucher une barre pour corriger le service.
+- **Mois** : heures, état de la signature (✔ signé / en attente / ⚠ modifié après signature), *Fiche* Excel (avec la mention « Signé électroniquement… » si c'est signé), *Voir signée* (page à imprimer ou enregistrer en PDF), Excel de tout le monde, et **Demander les signatures**.
+- **Employés** : prénoms, couleurs, retirer/réactiver, réinitialiser le code de signature d'un employé, changer le code Didier.
+- **Historique** : qui a fait quoi (pointages, corrections, signatures, demandes).
+
+Le code Didier n'est écrit nulle part dans le site : il est enregistré (chiffré) dans Supabase.
+Pour le remettre à zéro en cas d'oubli : Supabase → SQL Editor →
+`update secret_pins set pin_hash = extensions.crypt('NOUVEAU-CODE', extensions.gen_salt('bf')) where owner = 'boss';`
+
+## Signature des heures
+1. Didier → Mois → **Demander les signatures** : il choisit le mois, écrit son message, puis peut le partager sur WhatsApp.
+2. Chaque employé voit le message en haut de sa page → **Voir et signer** : le détail de ses heures, la case « Je certifie… », sa signature au doigt et son **code à 4 chiffres** (choisi à sa première signature).
+3. Didier voit qui a signé. Si une heure est modifiée après la signature, elle passe en « ⚠ modifié » et l'employé doit signer à nouveau.
+
+Ce qui rend la signature solide : le code est vérifié par Supabase (le site ne peut pas le lire),
+les heures signées et la signature sont figées avec la date, et une signature ne peut être ni modifiée ni
+effacée depuis le site. C'est une signature électronique simple (règlement européen eIDAS).
+Si un employé a oublié son code : Didier → Employés → « Réinitialiser le code ».
+
+Installation : coller une fois `supabase/migration-signatures.sql` dans Supabase → SQL Editor → Run.
+
 ## Développement
 ```bash
 npm test   # tests des calculs d'heures et de l'export (Node 18+)
 ```
-Structure : `index.html`, `css/style.css`, `js/app.js` (écrans), `js/logic.js` (calculs, testés),
-`js/export.js` (Excel), `js/db.js` (Supabase), `js/db-demo.js` (mode démo), `supabase/schema.sql`.
+Structure : `index.html`, `css/style.css`, `js/app.js` (écrans), `js/boss.js`, `js/boss-day.js`, `js/boss-month.js` (page Didier),
+`js/sign.js` (signature), `js/logic.js` (calculs, testés), `js/export.js` (Excel, fiche signée), `js/db.js` (Supabase),
+`js/db-demo.js` (mode démo ; code Didier de démo : `didier123`), `supabase/schema.sql`.

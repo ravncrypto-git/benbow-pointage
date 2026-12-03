@@ -470,3 +470,18 @@ export function defaultSignMessage(monthKey) {
 export function whatsappLink(message, url) {
   return `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
 }
+
+/** Ligne ajoutée à la fiche Excel d'un employé qui a signé. */
+export function signatureLine(name, signature) {
+  const who = String(name).toUpperCase();
+  const at = `${parisDateFr(signature.signed_at)} à ${parisTime(signature.signed_at).replace(':', 'h')}`;
+  return `Signé électroniquement par ${who} le ${at} (réf. ${String(signature.id).slice(0, 8)})`;
+}
+
+/** Mois à faire signer par défaut : le mois précédent jusqu'au 9 du mois, ensuite le mois en cours. */
+export function defaultSignMonth(now = new Date()) {
+  const key = parisDateKey(now.toISOString());
+  const [y, m, d] = keyParts(key);
+  if (d >= 10) return key.slice(0, 7);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}

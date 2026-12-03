@@ -137,7 +137,17 @@
         <p class="muted small">Touchez une barre pour corriger le service.</p>
       </div>
 
-      <div data-panel="month" class="panel"></div>
+      <div data-panel="month" class="panel">
+        <input id="month-pick" type="month">
+        <div class="card">
+          <table>
+            <thead><tr><th>Employé</th><th class="num">Heures</th><th>Signature</th></tr></thead>
+            <tbody id="month-body"></tbody>
+          </table>
+        </div>
+        <button id="sign-request-btn" class="btn primary">Demander les signatures</button>
+        <button id="month-download" class="btn">Télécharger Excel (tout le monde)</button>
+      </div>
 
       <div data-panel="employees" class="panel">
         <div id="emp-list" class="card"></div>
@@ -180,6 +190,26 @@
         <button type="submit" class="btn primary">Enregistrer</button>
       </div>
       <button type="button" id="shift-delete" class="link danger">Supprimer ce service</button>
+    </form>
+  </dialog>
+
+  <!-- Demande de signature (Didier) -->
+  <dialog id="request-dialog">
+    <form id="request-form" method="dialog" class="stack">
+      <h2>Demander les signatures</h2>
+      <label>Mois <input id="request-month" type="month" required></label>
+      <label>Message pour tout le monde <textarea id="request-message" rows="4" required></textarea></label>
+      <p class="muted small">Le message s'affiche en haut de la page de chaque employé tant qu'il n'a pas signé.</p>
+      <p id="request-error" class="error" hidden></p>
+      <div id="request-actions" class="row gap">
+        <button type="button" id="request-cancel" class="btn">Annuler</button>
+        <button type="submit" id="request-send" class="btn primary">Envoyer</button>
+      </div>
+      <div id="request-done" class="stack" hidden>
+        <p>✔ Demande envoyée. Prévenez aussi l'équipe sur WhatsApp :</p>
+        <a id="request-whatsapp" class="btn primary center-link" target="_blank" rel="noopener">Partager sur WhatsApp</a>
+        <button type="button" id="request-close" class="btn">Fermer</button>
+      </div>
     </form>
   </dialog>
 

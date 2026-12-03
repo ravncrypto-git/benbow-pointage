@@ -185,3 +185,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tl-pause { position: absolute; top: 0; bottom: 0; right: 0;
   background: repeating-linear-gradient(45deg, rgba(255,255,255,.65) 0 4px, transparent 4px 8px); }
 .tl-label { font-size: 13px; }
+
+/* Onglet Mois */
+.sig-ok { color: var(--go); font-weight: 600; font-size: 14px; }
+.sig-stale { color: #D97706; font-weight: 600; font-size: 14px; }
+.sig-actions { display: flex; gap: 14px; }
+.sig-actions .link { padding: 4px 0; font-size: 14px; }
+textarea {
+  font: inherit; color: inherit; background: var(--surface); resize: vertical;
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; width: 100%;
+}
+.center-link { text-align: center; text-decoration: none; }

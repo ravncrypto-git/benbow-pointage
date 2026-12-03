@@ -1,6 +1,7 @@
 // Page Didier : verrou par code, onglets Journée / Mois / Employés / Historique.
 import { parisDateFr, parisTime } from './logic.js';
 import { initDay } from './boss-day.js';
+import { initMonth } from './boss-month.js';
 
 const K_BOSS = 'benbow.boss';   // code validé, mémorisé pour l'onglet en cours seulement
 const K_TAB = 'benbow.boss.tab';
@@ -190,6 +191,7 @@ export function initBoss(ctx) {
   });
 
   initDay({ ...ctx, panels, BOSS });
+  initMonth({ ...ctx, panels, BOSS });
   return { panels, bossPin, BOSS };
 }
 

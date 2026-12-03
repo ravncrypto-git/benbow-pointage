@@ -95,3 +95,18 @@ test('defaultSignMessage et whatsappLink', () => {
   assert.equal(defaultSignMessage('2026-11'), 'Salut à tous, merci de vérifier et signer vos heures de novembre 2026 sur le site. Didier');
   assert.equal(whatsappLink('a b', 'https://x'), 'https://wa.me/?text=a%20b%0Ahttps%3A%2F%2Fx');
 });
+
+test('signatureLine : texte de la fiche signée (heure de Paris)', async () => {
+  const { signatureLine } = await import('../js/logic.js');
+  assert.equal(
+    signatureLine('Noé', { id: 'abcd1234-ffff', signed_at: '2026-12-01T17:40:00Z' }),
+    'Signé électroniquement par NOÉ le 01/12/2026 à 18h40 (réf. abcd1234)',
+  );
+});
+
+test('defaultSignMonth : mois précédent jusqu’au 9, puis mois courant', async () => {
+  const { defaultSignMonth } = await import('../js/logic.js');
+  assert.equal(defaultSignMonth(new Date('2026-12-03T12:00:00Z')), '2026-11');
+  assert.equal(defaultSignMonth(new Date('2027-01-09T12:00:00Z')), '2026-12');
+  assert.equal(defaultSignMonth(new Date('2026-12-10T12:00:00Z')), '2026-12');
+});

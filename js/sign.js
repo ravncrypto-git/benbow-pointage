@@ -23,7 +23,7 @@ export function initSign({ db, $, toast, escapeHtml, show, renderers, state, loa
     try {
       request = await db.latestSignatureRequest();
       if (!request) { if (token === ctx.req) paint(null); return; }
-      [sigs, shifts] = await Promise.all([db.listSignatures({ employeeId: me.id }), loadMonthShifts(request.month)]);
+      [sigs, shifts] = await Promise.all([db.listSignatures({ month: request.month, employeeId: me.id }), loadMonthShifts(request.month)]);
     } catch {
       return; // le bandeau n'est pas indispensable : on réessaiera au prochain affichage
     }

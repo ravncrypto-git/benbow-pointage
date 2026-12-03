@@ -155,3 +155,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .day-hours { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-hours .open { font-size: 10px; }
 .total td { font-weight: 700; border-bottom: 0; }
+
+/* Page Didier */
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 14px; }
+.tabs button { padding: 9px 2px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.tabs button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.emp-block { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.emp-block .emp-row { border-bottom: 0; padding-bottom: 2px; }
+.emp-block.archived { opacity: .5; }
+.emp-pin { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.emp-pin .link { padding: 4px 0; font-size: 14px; }

@@ -4,7 +4,7 @@ import {
   shiftsInMonth, monthTotals, isForgottenOpen, validateShift, buildExportSheets,
   parisDateKey, weekDays, weekSummary, toMinute, pauseAfterResume,
 } from './logic.js';
-import { downloadMonthExcel, downloadTimesheet } from './export.js';
+import { initBoss } from './boss.js';
 import { notifState, enableNotifications, disableNotifications, syncServiceNotification, clearServiceNotification } from './notify.js';
 
 const db = IS_CONFIGURED ? await import('./db.js') : await import('./db-demo.js');
@@ -339,8 +339,8 @@ $('#forgot-fix').addEventListener('click', () => openShiftDialog({ shift: state.
 
 // ---------- Formulaire d'un service ----------
 let dialogCtx = null;
-function openShiftDialog({ shift = null, employeeId, onDone = () => renderers.me() }) {
-  dialogCtx = { shift, employeeId, onDone };
+function openShiftDialog({ shift = null, employeeId, onDone = () => renderers.me(), actor = actorName() }) {
+  dialogCtx = { shift, employeeId, onDone, actor };
   $('#shift-title').textContent = shift ? 'Modifier le service' : 'Ajouter un service';
   const now = new Date();
   now.setSeconds(0, 0);
@@ -383,10 +383,10 @@ $('#shift-form').addEventListener('submit', (e) => {
     };
     const err = validateShift(values);
     if (err) return showShiftError(err);
-    const { shift, employeeId, onDone } = dialogCtx;
+    const { shift, employeeId, onDone, actor } = dialogCtx;
     try {
-      if (shift) await db.updateShift(shift.id, values, actorName());
-      else await db.createShift(employeeId, values.start_at, values.end_at, actorName(), values.pause_minutes);
+      if (shift) await db.updateShift(shift.id, values, actor);
+      else await db.createShift(employeeId, values.start_at, values.end_at, actor, values.pause_minutes);
     } catch (ex) {
       return showShiftError(ex.message);
     }
@@ -397,11 +397,11 @@ $('#shift-form').addEventListener('submit', (e) => {
 });
 
 $('#shift-delete').addEventListener('click', () => {
-  const { shift, onDone } = dialogCtx;
+  const { shift, onDone, actor } = dialogCtx;
   if (!shift || !confirm('Supprimer ce service ?')) return;
   dialogAction(async () => {
     try {
-      await db.deleteShift(shift.id, actorName());
+      await db.deleteShift(shift.id, actor);
     } catch (ex) {
       return showShiftError(ex.message);
     }
@@ -434,9 +434,8 @@ renderers.recap = async () => {
   const token = ++recap.req;
   const monthKey = recap.monthKey;
   recap.loadedKey = null;
-  $('#recap-download').disabled = true;
   $('#recap-month').value = monthKey;
-  $('#recap-body').innerHTML = '<tr><td colspan="4" class="muted">Chargement…</td></tr>';
+  $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Chargement…</td></tr>';
   try {
     const [emps, shifts] = await Promise.all([db.listEmployees({ includeArchived: true }), loadExportShifts(monthKey)]);
     if (token !== recap.req) return;
@@ -446,27 +445,18 @@ renderers.recap = async () => {
   } catch (e) {
     if (token !== recap.req) return;
     toast(e.message);
-    $('#recap-body').innerHTML = '<tr><td colspan="4" class="muted">Impossible de charger ce mois. Réessaie.</td></tr>';
+    $('#recap-body').innerHTML = '<tr><td colspan="3" class="muted">Impossible de charger ce mois. Réessaie.</td></tr>';
     return;
   }
-  $('#recap-download').disabled = false;
   const rows = buildExportSheets(recap.employees, recap.shifts, monthKey)[0].rows.slice(1);
   const empOf = Object.fromEntries(recap.employees.map((e) => [e.name, e]));
   $('#recap-body').innerHTML = rows.length
     ? rows.map(([name, count, , hm], i) => i === rows.length - 1
-        ? `<tr class="total"><td>Total</td><td class="num">${count}</td><td class="num">${hm}</td><td></td></tr>`
-        : `<tr><td><span class="dot" style="background:${escapeHtml(empOf[name]?.color || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td><td class="num"><button class="link sheet-btn" data-emp="${escapeHtml(empOf[name]?.id || '')}">Fiche</button></td></tr>`
+        ? `<tr class="total"><td>Total</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
+        : `<tr><td><span class="dot" style="background:${escapeHtml(empOf[name]?.color || '#999')}"></span>${escapeHtml(name)}</td><td class="num">${count}</td><td class="num">${hm}</td></tr>`
       ).join('')
-    : '<tr><td colspan="4" class="muted">Personne pour l\'instant.</td></tr>';
+    : '<tr><td colspan="3" class="muted">Personne pour l\'instant.</td></tr>';
 };
-
-$('#recap-body').addEventListener('click', (e) => {
-  const btn = e.target.closest('.sheet-btn');
-  if (!btn || !recap.loadedKey) return;
-  if (!window.XLSX) { toast("L'outil Excel n'est pas encore chargé, réessaie."); return; }
-  const emp = recap.employees.find((x) => x.id === btn.dataset.emp);
-  if (emp) downloadTimesheet(emp, recap.shifts, recap.loadedKey);
-});
 
 $('#recap-month').addEventListener('change', (e) => {
   if (!e.target.value) return;
@@ -474,93 +464,8 @@ $('#recap-month').addEventListener('change', (e) => {
   renderers.recap();
 });
 
-$('#recap-download').addEventListener('click', () => {
-  if (!recap.loadedKey) return;
-  if (!window.XLSX) { toast("L'outil Excel n'est pas encore chargé, réessaie."); return; }
-  downloadMonthExcel(recap.employees, recap.shifts, recap.loadedKey);
-});
-
-// ---------- Gérer les employés ----------
-let allEmployees = [];
-renderers.employees = async () => {
-  await safely(async () => { allEmployees = await db.listEmployees({ includeArchived: true }); });
-  $('#emp-list').innerHTML = allEmployees.map((e) => `
-    <div class="emp-row${e.archived ? ' archived' : ''}" data-id="${escapeHtml(e.id)}">
-      <input type="color" value="${escapeHtml(e.color)}" data-field="color" aria-label="Couleur">
-      <input type="text" value="${escapeHtml(e.name)}" data-field="name" aria-label="Prénom">
-      <button class="chip" data-archive>${e.archived ? 'Réactiver' : 'Retirer'}</button>
-    </div>`).join('');
-};
-
-$('#emp-list').addEventListener('change', async (e) => {
-  const field = e.target.dataset.field;
-  const id = e.target.closest('.emp-row')?.dataset.id;
-  if (!field || !id) return;
-  const value = e.target.value.trim();
-  if (field === 'name' && !value) { toast('Le prénom ne peut pas être vide.'); return renderers.employees(); }
-  const done = await safely(() => db.updateEmployee(id, { [field]: value }));
-  if (done) toast('Enregistré');
-});
-
-$('#emp-list').addEventListener('click', async (e) => {
-  if (!e.target.closest('[data-archive]')) return;
-  const id = e.target.closest('.emp-row').dataset.id;
-  const emp = allEmployees.find((x) => x.id === id);
-  await safely(() => db.updateEmployee(id, { archived: !emp.archived }));
-  if (state.me?.id === id && !emp.archived) { state.me = null; store.del(K_ME); }
-  renderers.employees();
-});
-
-$('#emp-add').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = $('#emp-add-name').value.trim();
-  const submit = $('#emp-add button[type=submit]');
-  if (!name || submit.disabled) return;
-  submit.disabled = true;
-  const done = await safely(() => db.addEmployee(name, $('#emp-add-color').value));
-  submit.disabled = false;
-  if (done) { $('#emp-add-name').value = ''; toast(`${name} ajouté·e`); renderers.employees(); }
-});
-
-// ---------- Historique ----------
-const ACTION_LABEL = {
-  'arrivée': "a pointé l'arrivée de",
-  'départ': 'a pointé le départ de',
-  'pause': 'a démarré une pause pour',
-  'reprise': 'a terminé la pause de',
-  'ajout': 'a ajouté un service pour',
-  'modification': 'a modifié un service de',
-  'suppression': 'a supprimé un service de',
-};
-
-renderers.history = async () => {
-  let items = [];
-  await safely(async () => {
-    const [hist, emps] = await Promise.all([db.listHistory(100), db.listEmployees({ includeArchived: true })]);
-    items = hist;
-    allEmployees = emps;
-  });
-  const nameOf = Object.fromEntries(allEmployees.map((e) => [e.id, e.name]));
-  $('#history-list').innerHTML = items.length
-    ? items.map((h) => {
-        const ref = h.details?.after || h.details?.before;
-        const who = nameOf[h.details?.employee_id] || '?';
-        const when = ref ? ` (service du ${parisDateFr(ref.start_at).slice(0, 5)})` : '';
-        const at = `${parisDateFr(h.created_at)} à ${parisTime(h.created_at)}`;
-        if (h.action === 'vidage') return `<li>${escapeHtml(h.actor_name)} a vidé l'historique<time>${at}</time></li>`;
-        return `<li>${escapeHtml(h.actor_name)} ${escapeHtml(ACTION_LABEL[h.action] || h.action)} ${escapeHtml(who)}${when}<time>${at}</time></li>`;
-      }).join('')
-    : '<li class="muted">Rien pour l\'instant.</li>';
-};
-
-$('#history-clear').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
-  if (btn.disabled || !confirm("Vider tout l'historique ? Les heures pointées ne sont pas touchées.")) return;
-  btn.disabled = true;
-  const done = await safely(async () => { await db.clearHistory(actorName()); return true; });
-  btn.disabled = false;
-  if (done) { toast('Historique vidé'); renderers.history(); }
-});
+// ---------- Page Didier ----------
+initBoss({ db, $, toast, safely, escapeHtml, show, renderers, openShiftDialog, state, store, K_ME, loadExportShifts });
 
 // ---------- Démarrage ----------
 async function start() {

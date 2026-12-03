@@ -33,7 +33,7 @@
 
 ---
 
-### Tâche 1 : script SQL (codes, demandes, signatures)
+### Task 1: script SQL (codes, demandes, signatures)
 
 **Fichiers :**
 - Créer : `supabase/migration-signatures.sql`
@@ -68,7 +68,7 @@
   - `revoke all on secret_pins, pin_failures from anon`.
 - [ ] **Étape 3 : commit** `feat(sql): codes, demandes et signatures des heures`.
 
-### Tâche 2 : fonctions pures dans `logic.js`
+### Task 2: fonctions pures dans `logic.js`
 
 **Fichiers :** modifier `js/logic.js`. Tests : `tests/logic.test.js`.
 
@@ -108,7 +108,7 @@
 - [ ] **Étape 4 :** `npm test` → tout passe (22 anciens tests et les nouveaux).
 - [ ] **Étape 5 : commit** `feat(logic): snapshot, hash, frise du jour, message de signature`.
 
-### Tâche 3 : accès aux données (`db.js`, `db-demo.js`)
+### Task 3: accès aux données (`db.js`, `db-demo.js`)
 
 **Fichiers :** modifier `js/db.js` et `js/db-demo.js`.
 
@@ -131,7 +131,7 @@ Démo : `mem.pins` (`{owner: pin}` en clair), `mem.pinFailures`, `mem.requests`,
 - [ ] **Étape 3 :** `node --check js/db.js js/db-demo.js` et `npm test` → OK.
 - [ ] **Étape 4 : commit** `feat(db): codes, demandes et signatures (Supabase + démo)`.
 
-### Tâche 4 : page Didier (verrou, onglets Employés et Historique) et Récap réduit
+### Task 4: page Didier (verrou, onglets Employés et Historique) et Récap réduit
 
 **Fichiers :**
 - Créer : `js/boss.js`
@@ -171,7 +171,7 @@ Démo : `mem.pins` (`{owner: pin}` en clair), `mem.pinFailures`, `mem.requests`,
 - [ ] **Étape 5 :** `npm test` et anciens e2e `pause2.mjs`, `notif.mjs`, `minute.mjs` → toujours PASS.
 - [ ] **Étape 6 : commit** `feat: page Didier protégée par code (employés, historique), récap réduit aux heures`.
 
-### Tâche 5 : onglet Journée (frise)
+### Task 5: onglet Journée (frise)
 
 **Fichiers :** modifier `js/boss.js`, `index.html`, `css/style.css`.
 
@@ -194,7 +194,7 @@ Démo : `mem.pins` (`{owner: pin}` en clair), `mem.pinFailures`, `mem.requests`,
   - `›` change le libellé du jour.
 - [ ] **Étape 4 : commit** `feat: frise de la journée sur la page Didier`.
 
-### Tâche 6 : onglet Mois (heures, signatures, demande, fiches)
+### Task 6: onglet Mois (heures, signatures, demande, fiches)
 
 **Fichiers :** modifier `js/boss.js`, `js/export.js`, `index.html`, `css/style.css`.
 
@@ -224,7 +224,7 @@ Démo : `mem.pins` (`{owner: pin}` en clair), `mem.pinFailures`, `mem.requests`,
   - après modification d'un service, « ⚠ Modifié après signature » s'affiche.
 - [ ] **Étape 5 : commit** `feat: onglet Mois (état des signatures, demande + WhatsApp, fiche signée)`.
 
-### Tâche 7 : côté employé (bandeau et écran de signature)
+### Task 7: côté employé (bandeau et écran de signature)
 
 **Fichiers :**
 - Créer : `js/sign.js`
@@ -263,7 +263,7 @@ Démo : `mem.pins` (`{owner: pin}` en clair), `mem.pinFailures`, `mem.requests`,
 - [ ] **Étape 4 :** `npm test` et tous les e2e (`boss`, `timeline`, `month`, `sign`, `pause2`, `notif`, `minute`) → PASS.
 - [ ] **Étape 5 : commit** `feat: bandeau de demande et signature des heures côté employé`.
 
-### Tâche 8 : documentation et mise en ligne
+### Task 8: documentation et mise en ligne
 
 **Fichiers :** modifier `README.md`.
 

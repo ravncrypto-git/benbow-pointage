@@ -34,7 +34,10 @@
     <section data-screen="who" hidden>
       <h1 class="title">Qui suis-je ?</h1>
       <div id="who-list" class="who-list"></div>
-      <button class="link" data-go="recap">Récap du mois →</button>
+      <div class="row between">
+        <button class="link" data-go="recap">Récap du mois →</button>
+        <button class="link" data-go="boss-lock">Didier →</button>
+      </div>
     </section>
 
     <!-- Page employé -->
@@ -83,45 +86,74 @@
 
     </section>
 
-    <!-- Récap (patron) -->
+    <!-- Récap du mois : uniquement les heures -->
     <section data-screen="recap" hidden>
       <button class="link" data-back>← Retour</button>
       <h1 class="title">Récap</h1>
       <input id="recap-month" type="month">
       <div class="card">
         <table>
-          <thead><tr><th>Employé</th><th class="num">Services</th><th class="num">Heures</th><th class="num">Fiche</th></tr></thead>
+          <thead><tr><th>Employé</th><th class="num">Services</th><th class="num">Heures</th></tr></thead>
           <tbody id="recap-body"></tbody>
         </table>
       </div>
-      <button id="recap-download" class="btn primary">Télécharger Excel (tout le monde)</button>
-      <div class="row between">
-        <button class="link" data-go="employees">Gérer les employés</button>
-        <button class="link" data-go="history">Historique</button>
+    </section>
+
+    <!-- Code Didier -->
+    <section data-screen="boss-lock" hidden>
+      <button class="link" data-back>← Retour</button>
+      <div class="center">
+        <h1>Didier</h1>
+        <form id="boss-lock-form" class="stack">
+          <input id="boss-lock-pin" type="password" placeholder="Code Didier" autocomplete="current-password" required>
+          <button class="btn primary" type="submit">Entrer</button>
+          <p id="boss-lock-error" class="error" hidden></p>
+        </form>
       </div>
     </section>
 
-    <!-- Gérer les employés -->
-    <section data-screen="employees" hidden>
-      <button class="link" data-go="recap">← Récap</button>
-      <h1 class="title">Employés</h1>
-      <div id="emp-list" class="card"></div>
-      <form id="emp-add" class="card stack">
-        <strong>Ajouter quelqu'un</strong>
-        <div class="row gap">
-          <input id="emp-add-name" type="text" placeholder="Prénom" required style="flex:3">
-          <input id="emp-add-color" type="color" value="#0EA5E9" style="flex:none;width:52px;height:48px;padding:3px">
-        </div>
-        <button class="btn primary" type="submit">Ajouter</button>
-      </form>
-    </section>
+    <!-- Page Didier -->
+    <section data-screen="boss" hidden>
+      <div class="row between">
+        <button class="link" data-back>← Retour</button>
+        <button id="boss-lock-btn" class="chip">Verrouiller</button>
+      </div>
+      <h1 class="title">Didier</h1>
+      <nav class="tabs" id="boss-tabs">
+        <button data-tab="day">Journée</button>
+        <button data-tab="month">Mois</button>
+        <button data-tab="employees">Employés</button>
+        <button data-tab="history">Historique</button>
+      </nav>
 
-    <!-- Historique -->
-    <section data-screen="history" hidden>
-      <button class="link" data-go="recap">← Récap</button>
-      <h1 class="title">Historique</h1>
-      <ul id="history-list" class="history card"></ul>
-      <button id="history-clear" class="link danger">Vider l'historique</button>
+      <div data-panel="day" class="panel"></div>
+
+      <div data-panel="month" class="panel"></div>
+
+      <div data-panel="employees" class="panel">
+        <div id="emp-list" class="card"></div>
+        <form id="emp-add" class="card stack">
+          <strong>Ajouter quelqu'un</strong>
+          <div class="row gap">
+            <input id="emp-add-name" type="text" placeholder="Prénom" required style="flex:3">
+            <input id="emp-add-color" type="color" value="#0EA5E9" style="flex:none;width:52px;height:48px;padding:3px">
+          </div>
+          <button class="btn primary" type="submit">Ajouter</button>
+        </form>
+        <form id="boss-pin-form" class="card stack">
+          <strong>Changer le code Didier</strong>
+          <input id="boss-pin-old" type="password" placeholder="Code actuel" autocomplete="current-password" required>
+          <input id="boss-pin-new" type="password" placeholder="Nouveau code (6 caractères min.)" autocomplete="new-password" minlength="6" required>
+          <input id="boss-pin-confirm" type="password" placeholder="Confirme le nouveau code" autocomplete="new-password" required>
+          <p id="boss-pin-error" class="error" hidden></p>
+          <button class="btn" type="submit">Changer le code</button>
+        </form>
+      </div>
+
+      <div data-panel="history" class="panel">
+        <ul id="history-list" class="history card"></ul>
+        <button id="history-clear" class="link danger">Vider l'historique</button>
+      </div>
     </section>
   </main>
 

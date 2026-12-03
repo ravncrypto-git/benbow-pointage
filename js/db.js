@@ -101,3 +101,49 @@ export async function clearHistory(actorName) {
   check(await sb.from('history').delete().not('id', 'is', null));
   await log(actorName, 'vidage', null, null);
 }
+
+// ---- Codes et signatures (fonctions SQL de supabase/migration-signatures.sql) ----
+// Les fonctions renvoient { ok, error } au lieu de lever : on transforme l'erreur métier ici.
+async function rpc(name, args) {
+  const data = check(await sb.rpc(name, args));
+  if (!data?.ok) throw new Error(data?.error || 'Oups, problème de connexion. Réessaie dans un instant.');
+  return data;
+}
+
+export async function pinStatus(owner) {
+  return (await rpc('pin_status', { p_owner: owner })).exists;
+}
+export async function checkBossPin(pin) {
+  await rpc('check_boss_pin', { p_pin: pin });
+}
+export async function setBossPin(oldPin, newPin) {
+  await rpc('set_boss_pin', { p_old: oldPin, p_new: newPin });
+}
+export async function resetEmployeePin(bossPin, employeeId) {
+  await rpc('reset_employee_pin', { p_boss_pin: bossPin, p_employee: employeeId });
+}
+export async function signMonth({ employeeId, pin, month, snapshot, totalHours, hash, png }) {
+  const data = await rpc('sign_month', {
+    p_employee: employeeId, p_pin: pin, p_month: month, p_snapshot: snapshot,
+    p_total: totalHours, p_hash: hash, p_png: png, p_ua: navigator.userAgent,
+  });
+  return data.signature;
+}
+
+const SIG_COLS = 'id,employee_id,month,snapshot,total_hours,snapshot_hash,signature_png,signed_at';
+export async function listSignatures({ month, employeeId } = {}) {
+  let q = sb.from('signatures').select(SIG_COLS).order('signed_at', { ascending: false });
+  if (month) q = q.eq('month', month);
+  if (employeeId) q = q.eq('employee_id', employeeId);
+  return check(await q);
+}
+
+export async function latestSignatureRequest() {
+  const rows = check(await sb.from('signature_requests').select('id,month,message,created_at').order('created_at', { ascending: false }).limit(1));
+  return rows[0] || null;
+}
+export async function createSignatureRequest(month, message, actorName) {
+  const r = check(await sb.from('signature_requests').insert({ month, message }).select('id,month,message,created_at').single());
+  await log(actorName, 'demande', null, { month });
+  return r;
+}

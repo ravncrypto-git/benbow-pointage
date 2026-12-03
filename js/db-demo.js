@@ -2,6 +2,7 @@
 const KEY = 'benbow.demo';
 const COLORS = [['Victor', '#3B82F6'], ['Josh', '#F97316'], ['Eliot', '#22C55E'], ['Noé', '#8B5CF6'], ['Geraldine', '#EC4899']];
 let mem = null;
+const DEMO_BOSS_PIN = 'didier123';
 
 function load() {
   if (mem) return mem;
@@ -9,6 +10,11 @@ function load() {
   if (!mem) {
     mem = { employees: COLORS.map(([name, color], i) => ({ id: `e${i + 1}`, name, color, archived: false, created_at: i })), shifts: [], history: [] };
   }
+  // Code Didier de démo : didier123 (codes en clair : sans importance en démo).
+  mem.pins ??= { boss: DEMO_BOSS_PIN };
+  mem.pinFailures ??= [];
+  mem.requests ??= [];
+  mem.signatures ??= [];
   return mem;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* mémoire seule */ } }
@@ -113,4 +119,77 @@ export async function clearHistory(actorName) {
   await simulate('clearHistory');
   load().history = [];
   log(actorName, 'vidage', null, null); save();
+}
+
+// ---- Codes et signatures (mêmes règles que supabase/migration-signatures.sql) ----
+const BLOCK_MS = 15 * 60000;
+function verifyPin(owner, pin) {
+  const m = load();
+  if (owner === 'boss') { if (typeof pin !== 'string' || pin.length < 6 || pin.length > 64) return 'Code incorrect.'; }
+  else if (!/^[0-9]{4}$/.test(pin || '')) return 'Le code doit faire 4 chiffres.';
+  const recent = m.pinFailures.filter((f) => f.owner === owner && Date.now() - f.at < BLOCK_MS);
+  if (recent.length >= 5) return "Trop d'essais, réessaie dans 15 minutes.";
+  if (m.pins[owner] !== pin) { m.pinFailures.push({ owner, at: Date.now() }); save(); return 'Code incorrect.'; }
+  m.pinFailures = m.pinFailures.filter((f) => f.owner !== owner); save();
+  return null;
+}
+function orThrow(err) { if (err) throw new Error(err); }
+
+export async function pinStatus(owner) {
+  await simulate('pinStatus');
+  return Object.hasOwn(load().pins, owner);
+}
+export async function checkBossPin(pin) {
+  await simulate('checkBossPin');
+  orThrow(verifyPin('boss', pin));
+}
+export async function setBossPin(oldPin, newPin) {
+  await simulate('setBossPin');
+  orThrow(verifyPin('boss', oldPin));
+  if (typeof newPin !== 'string' || newPin.length < 6 || newPin.length > 64) throw new Error('Le nouveau code doit faire au moins 6 caractères.');
+  load().pins.boss = newPin; save();
+}
+export async function resetEmployeePin(bossPin, employeeId) {
+  await simulate('resetEmployeePin');
+  orThrow(verifyPin('boss', bossPin));
+  const m = load();
+  delete m.pins[employeeId];
+  m.pinFailures = m.pinFailures.filter((f) => f.owner !== employeeId);
+  log('Didier', 'code', null, { employee_id: employeeId }); save();
+}
+export async function signMonth({ employeeId, pin, month, snapshot, totalHours, hash, png }) {
+  await simulate('signMonth');
+  const m = load();
+  const emp = m.employees.find((e) => e.id === employeeId);
+  if (!emp) throw new Error('Employé introuvable.');
+  if (!/^\d{4}-\d{2}$/.test(month || '')) throw new Error('Mois invalide.');
+  if (!String(png || '').startsWith('data:image/png;base64,')) throw new Error('Signature invalide.');
+  if (Object.hasOwn(m.pins, employeeId)) orThrow(verifyPin(employeeId, pin));
+  else if (!/^[0-9]{4}$/.test(pin || '')) throw new Error('Le code doit faire 4 chiffres.');
+  else m.pins[employeeId] = pin;
+  const s = {
+    id: `${uid()}${uid()}`, employee_id: employeeId, month, snapshot: clone(snapshot), total_hours: totalHours,
+    snapshot_hash: hash, signature_png: png, user_agent: globalThis.navigator?.userAgent || '', signed_at: new Date().toISOString(),
+  };
+  m.signatures.push(s);
+  log(emp.name, 'signature', null, { employee_id: employeeId, month }); save();
+  return { id: s.id, signed_at: s.signed_at };
+}
+export async function listSignatures({ month, employeeId } = {}) {
+  await simulate('listSignatures');
+  return clone(load().signatures
+    .filter((s) => (!month || s.month === month) && (!employeeId || s.employee_id === employeeId))
+    .sort((a, b) => b.signed_at.localeCompare(a.signed_at)));
+}
+export async function latestSignatureRequest() {
+  await simulate('latestSignatureRequest');
+  const r = load().requests;
+  return r.length ? clone(r[r.length - 1]) : null;
+}
+export async function createSignatureRequest(month, message, actorName) {
+  await simulate('createSignatureRequest');
+  const r = { id: uid(), month, message, created_at: new Date().toISOString() };
+  load().requests.push(r);
+  log(actorName, 'demande', null, { month }); save();
+  return clone(r);
 }

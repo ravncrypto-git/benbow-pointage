@@ -205,3 +205,4 @@ textarea {
 .check input { width: 24px; height: 24px; flex: none; }
 .sign-pad { display: flex; flex-direction: column; gap: 4px; }
 #sign-canvas { width: 100%; height: 170px; background: #fff; border: 1.5px dashed var(--muted); border-radius: 14px; touch-action: none; }
+.chip.danger { color: var(--stop); }

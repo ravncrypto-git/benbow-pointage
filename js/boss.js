@@ -87,15 +87,21 @@ export function initBoss(ctx) {
 
   // ---- Employés ----
   let allEmployees = [];
+  let showArchived = false;
   panels.employees = async () => {
     await safely(async () => { allEmployees = await db.listEmployees({ includeArchived: true }); });
-    const withPin = await Promise.all(allEmployees.map((e) => db.pinStatus(e.id).catch(() => null)));
-    $('#emp-list').innerHTML = allEmployees.map((e, i) => `
+    // Les employés supprimés qui avaient des heures restent en base (archivés) : cachés sauf demande.
+    const shown = allEmployees.filter((e) => !e.archived || showArchived);
+    const archivedCount = allEmployees.filter((e) => e.archived).length;
+    const withPin = await Promise.all(shown.map((e) => db.pinStatus(e.id).catch(() => null)));
+    $('#emp-archived-toggle').hidden = archivedCount === 0;
+    $('#emp-archived-toggle').textContent = showArchived ? 'Cacher les anciens employés' : `Anciens employés (${archivedCount})`;
+    $('#emp-list').innerHTML = shown.map((e, i) => `
       <div class="emp-block${e.archived ? ' archived' : ''}" data-id="${escapeHtml(e.id)}">
         <div class="emp-row">
           <input type="color" value="${escapeHtml(e.color)}" data-field="color" aria-label="Couleur">
           <input type="text" value="${escapeHtml(e.name)}" data-field="name" aria-label="Prénom">
-          <button class="chip" data-archive>${e.archived ? 'Réactiver' : 'Retirer'}</button>
+          ${e.archived ? '<button class="chip" data-restore>Réactiver</button>' : '<button class="chip danger" data-remove>Supprimer</button>'}
         </div>
         <div class="emp-pin muted small">
           ${withPin[i] === null ? 'Code : ?' : withPin[i] ? 'Code de signature ✔' : 'Pas encore de code de signature'}
@@ -119,15 +125,27 @@ export function initBoss(ctx) {
     const id = e.target.closest('.emp-block')?.dataset.id;
     if (!id) return;
     const emp = allEmployees.find((x) => x.id === id);
-    if (e.target.closest('[data-archive]')) {
-      await safely(() => db.updateEmployee(id, { archived: !emp.archived }));
-      if (state.me?.id === id && !emp.archived) { state.me = null; store.del(K_ME); }
+    if (e.target.closest('[data-remove]')) {
+      if (!confirm(`Supprimer ${emp.name} ? S'il a déjà des heures, elles restent dans les Excel des mois où il a travaillé.`)) return;
+      const result = await safely(() => db.removeEmployee(id, BOSS));
+      if (!result) return;
+      if (state.me?.id === id) { state.me = null; store.del(K_ME); }
+      toast(result === 'deleted' ? `${emp.name} supprimé·e` : `${emp.name} supprimé·e (ses heures sont gardées pour les Excel)`);
+      panels.employees();
+    } else if (e.target.closest('[data-restore]')) {
+      const done = await safely(() => db.updateEmployee(id, { archived: false }));
+      if (done) toast(`${emp.name} est de retour`);
       panels.employees();
     } else if (e.target.closest('[data-reset-pin]')) {
       if (!confirm(`Réinitialiser le code de ${emp.name} ? Il choisira un nouveau code à sa prochaine signature.`)) return;
       const done = await safely(async () => { await db.resetEmployeePin(bossPin(), id); return true; });
       if (done) { toast(`Code de ${emp.name} réinitialisé`); panels.employees(); }
     }
+  });
+
+  $('#emp-archived-toggle').addEventListener('click', () => {
+    showArchived = !showArchived;
+    panels.employees();
   });
 
   $('#emp-add').addEventListener('submit', async (e) => {
@@ -175,6 +193,7 @@ export function initBoss(ctx) {
           const actor = escapeHtml(h.actor_name);
           if (h.action === 'vidage') return `<li>${actor} a vidé l'historique${at}</li>`;
           if (h.action === 'signature') return `<li>${actor} a signé ses heures de ${escapeHtml(monthLabel(h.details?.month))}${at}</li>`;
+          if (h.action === 'employé') return `<li>${actor} a supprimé ${escapeHtml(h.details?.name || '?')}${h.details?.deleted ? '' : ' (heures gardées)'}${at}</li>`;
           if (h.action === 'annulation') return `<li>${actor} a annulé la demande de signature${h.details?.month ? ` de ${escapeHtml(monthLabel(h.details.month))}` : ''}${at}</li>`;
           if (h.action === 'demande') return `<li>${actor} a demandé les signatures de ${escapeHtml(monthLabel(h.details?.month))}${at}</li>`;
           return `<li>${actor} ${escapeHtml(ACTION_LABEL[h.action] || h.action)} ${escapeHtml(who)}${when}${at}</li>`;

@@ -78,8 +78,9 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
   « Restore » dans Supabase le relance.
 - **Sécurité** : volontairement légère. Le mot de passe protège des curieux, pas d'un
   informaticien motivé. Pour le changer : `js/config.js` puis `git push`.
-- **Modifier un employé** : Didier → Employés (renommer, couleur, retirer/réactiver).
-  Un employé retiré reste dans les Excel des mois où il a travaillé.
+- **Modifier un employé** : Didier → Employés (renommer, couleur, supprimer).
+  « Supprimer » efface pour de vrai quelqu'un qui n'a jamais pointé. S'il a des heures, il disparaît
+  partout mais ses heures restent dans les Excel des mois où il a travaillé (« Anciens employés » pour le réactiver).
 - **Un service compte pour le jour où il commence** (18h → 2h = la soirée du début).
 - **L'Excel du mois** : onglets *Totaux* (heures, dont nuit 22h-7h, dimanche, jours fériés), *Par semaine* (avec les heures au-delà de 35 h, à titre indicatif), un onglet par employé, et *Infos* (règles de calcul). Aucune paie n'est calculée : le comptable applique la convention collective.
 - **La fiche d'heure** (Didier → Mois → *Fiche*) : une ligne par jour du mois avec heure de début, heure de fin (en décimal : 18,5 = 18h30), pause, total journalier et « REPOS » les jours sans service. Les formules Excel restent actives : si tu tapes une pause (ex. 0,5), le total se recalcule.
@@ -93,7 +94,7 @@ Lien « Didier → » sur l'écran « Qui suis-je ? ». Le code Didier est deman
 sur cet onglet du navigateur jusqu'à « Verrouiller ». 5 codes faux de suite = 15 minutes d'attente.
 - **Journée** : une barre par employé, de l'arrivée au départ (de 0h à 4h du matin le lendemain ; un service compte pour le jour où il commence). Toucher une barre pour corriger le service.
 - **Mois** : heures, état de la signature (✔ signé / en attente / ⚠ modifié après signature), *Fiche* Excel (avec la mention « Signé électroniquement… » si c'est signé), *Voir signée* (page à imprimer ou enregistrer en PDF), Excel de tout le monde, et **Demander les signatures**.
-- **Employés** : prénoms, couleurs, retirer/réactiver, réinitialiser le code de signature d'un employé, changer le code Didier.
+- **Employés** : prénoms, couleurs, supprimer (voir plus haut), réinitialiser le code de signature d'un employé, changer le code Didier.
 - **Historique** : qui a fait quoi (pointages, corrections, signatures, demandes).
 
 Le code Didier n'est écrit nulle part dans le site : il est enregistré (chiffré) dans Supabase.

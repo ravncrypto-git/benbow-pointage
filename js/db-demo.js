@@ -201,3 +201,15 @@ export async function cancelSignatureRequests(bossPin) {
   m.requests = [];
   log('Didier', 'annulation', null, { month: last?.month ?? null }); save();
 }
+/** Supprime l'employé s'il n'a ni service ni signature ('deleted'), sinon le retire en gardant ses heures ('archived'). */
+export async function removeEmployee(id, actorName) {
+  await simulate('removeEmployee');
+  const m = load();
+  const e = m.employees.find((x) => x.id === id);
+  if (!e) throw new Error('Employé introuvable.');
+  const used = m.shifts.some((s) => s.employee_id === id) || m.signatures.some((s) => s.employee_id === id);
+  if (used) e.archived = true;
+  else m.employees = m.employees.filter((x) => x.id !== id);
+  log(actorName, 'employé', null, { employee_id: id, name: e.name, deleted: !used }); save();
+  return used ? 'archived' : 'deleted';
+}

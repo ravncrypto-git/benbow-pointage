@@ -35,6 +35,20 @@ export async function updateEmployee(id, patch) {
   return check(await sb.from('employees').update(patch).eq('id', id).select().single());
 }
 
+/**
+ * Supprime l'employé s'il n'a ni service ni signature ('deleted').
+ * Sinon la base refuse (clé étrangère) : on le retire en gardant ses heures ('archived').
+ */
+export async function removeEmployee(id, actorName) {
+  const emp = check(await sb.from('employees').select('id,name').eq('id', id).single());
+  const { error } = await sb.from('employees').delete().eq('id', id);
+  if (error && error.code !== '23503') check({ error });
+  const deleted = !error;
+  if (!deleted) check(await sb.from('employees').update({ archived: true }).eq('id', id));
+  await log(actorName, 'employé', null, { employee_id: id, name: emp.name, deleted });
+  return deleted ? 'deleted' : 'archived';
+}
+
 // ---- Services ----
 const SHIFT_COLS = 'id,employee_id,start_at,end_at,pause_minutes,pause_started_at';
 

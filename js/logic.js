@@ -334,9 +334,11 @@ const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
  * Une ligne par jour du mois : heure de début / fin (décimales), pause (h) = trous entre services,
  * total journalier (h). Jour sans service : REPOS. Service en cours : non compté.
  */
-export function buildTimesheet(employee, shifts, monthKey) {
-  const [y, m] = keyParts(monthKey);
-  const monthName = MONTH_NAMES[m - 1];
+/**
+ * Jours du mois d'un employé : { key, kind:'repos'|'open'|'worked', note, startIso, endIso, pauseMin, workedMin }.
+ * Pause = temps entre la première arrivée et le dernier départ moins le temps travaillé.
+ */
+function monthDays(employee, shifts, monthKey) {
   const mine = shiftsInMonth(shifts.filter((s) => s.employee_id === employee.id), monthKey);
   const byDay = new Map();
   for (const s of mine) {
@@ -347,20 +349,31 @@ export function buildTimesheet(employee, shifts, monthKey) {
   const days = [];
   for (let key = `${monthKey}-01`, last = lastDayOfMonth(monthKey); key <= last; key = addDaysKey(key, 1)) {
     const list = byDay.get(key) || [];
-    const serial = excelSerial(key);
-    if (!list.length) { days.push({ serial, start: null, end: null, pause: null, total: 0, note: 'REPOS' }); continue; }
-    const start = parisDecimalHour(list[0].start_at);
+    if (!list.length) { days.push({ key, kind: 'repos', note: 'REPOS' }); continue; }
     const open = list.find((s) => !s.end_at);
-    if (open) { days.push({ serial, start: null, end: null, pause: null, total: 0, note: `en cours depuis ${parisTime(open.start_at).replace(':', 'h')} (non compté)` }); continue; }
+    if (open) { days.push({ key, kind: 'open', note: `en cours depuis ${parisTime(open.start_at).replace(':', 'h')} (non compté)` }); continue; }
     const lastEnd = list.reduce((a, s) => (new Date(s.end_at) > new Date(a) ? s.end_at : a), list[0].end_at);
-    const worked = list.reduce((a, s) => a + durationMinutes(s), 0); // pauses déjà déduites
+    const workedMin = list.reduce((a, s) => a + durationMinutes(s), 0); // pauses déjà déduites
     const span = Math.round((new Date(lastEnd) - new Date(list[0].start_at)) / 60000);
     days.push({
-      serial, start, end: parisDecimalHour(lastEnd),
-      pause: toDecimalHours(span - worked), total: toDecimalHours(worked),
+      key, kind: 'worked', startIso: list[0].start_at, endIso: lastEnd, pauseMin: span - workedMin, workedMin,
       note: list.length > 1 ? `${list.length} services` : '',
     });
   }
+  return days;
+}
+
+export function buildTimesheet(employee, shifts, monthKey) {
+  const [y, m] = keyParts(monthKey);
+  const monthName = MONTH_NAMES[m - 1];
+  const days = monthDays(employee, shifts, monthKey).map((d) => {
+    const serial = excelSerial(d.key);
+    if (d.kind !== 'worked') return { serial, start: null, end: null, pause: null, total: 0, note: d.note };
+    return {
+      serial, start: parisDecimalHour(d.startIso), end: parisDecimalHour(d.endIso),
+      pause: toDecimalHours(d.pauseMin), total: toDecimalHours(d.workedMin), note: d.note,
+    };
+  });
   const total = Math.round(days.reduce((a, d) => a + d.total, 0) * 100) / 100;
   const label = `${cap(monthName)} ${y}`;
   const who = employee.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\/:*?"<>|]/g, '').toUpperCase();
@@ -385,4 +398,75 @@ export function serviceNotification(shift) {
   const p = shift.pause_minutes || 0;
   const pause = p ? `Pause déjà prise : ${p < 60 ? `${p} min` : formatHM(p)}. ` : '';
   return { title: `En service depuis ${start}`, body: `${pause}Appuie pour ouvrir le pointage.` };
+}
+
+// ---- Signature des heures du mois ----
+
+/** Ce que l'employé voit et signe : jours du mois en heures lisibles (Paris), total en minutes. */
+export function timesheetSnapshot(employee, shifts, monthKey) {
+  const raw = monthDays(employee, shifts, monthKey);
+  const days = raw.map((d) => d.kind === 'worked'
+    ? { date: d.key, start: parisTime(d.startIso), end: parisTime(d.endIso), pause_min: d.pauseMin, total_min: d.workedMin, note: d.note }
+    : { date: d.key, start: null, end: null, pause_min: null, total_min: 0, note: d.note });
+  return {
+    month: monthKey, name: employee.name, days,
+    total_min: days.reduce((a, d) => a + d.total_min, 0),
+    open: raw.some((d) => d.kind === 'open'),
+  };
+}
+
+/** Empreinte SHA-256 (hex) des heures signées ; le prénom n'en fait pas partie. */
+export async function snapshotHash(snapshot) {
+  const text = JSON.stringify({ month: snapshot.month, days: snapshot.days, total_min: snapshot.total_min });
+  const buf = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 'none' (pas signé), 'signed' (signature à jour) ou 'stale' (heures modifiées depuis). */
+export function signatureState(signature, currentHash) {
+  if (!signature) return 'none';
+  return signature.snapshot_hash === currentHash ? 'signed' : 'stale';
+}
+
+const DAY_START_HOUR = 6;
+const hh = (iso) => parisTime(iso).replace(':', 'h');
+
+/**
+ * Frise d'une journée (de 6h à 6h le lendemain, Paris). Positions en minutes depuis 6h.
+ * Employés actifs, plus les archivés qui ont travaillé ce jour-là.
+ */
+export function dayTimeline(shifts, employees, dayKey, now = new Date()) {
+  const t0 = parisLocalMs(dayKey, DAY_START_HOUR, 0);
+  const t1 = parisLocalMs(addDaysKey(dayKey, 1), DAY_START_HOUR, 0);
+  const rel = (ms) => Math.round((ms - t0) / 60000);
+  const mine = shifts
+    .filter((s) => { const ms = new Date(s.start_at).getTime(); return ms >= t0 && ms < t1; })
+    .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+  let from = 240, to = 1200;
+  const rows = employees.map((employee) => {
+    const bars = mine.filter((s) => s.employee_id === employee.id).map((s) => {
+      const open = !s.end_at;
+      const startMin = rel(new Date(s.start_at).getTime());
+      const endMin = Math.max(startMin, rel(open ? now.getTime() : new Date(s.end_at).getTime()));
+      const pause = s.pause_minutes ? ` · pause ${s.pause_minutes} min` : '';
+      from = Math.min(from, Math.floor(startMin / 60) * 60);
+      to = Math.max(to, Math.ceil(endMin / 60) * 60);
+      return {
+        shift: s, startMin, endMin, open,
+        pauseFromMin: open && s.pause_started_at ? rel(new Date(s.pause_started_at).getTime()) : null,
+        label: open ? `${hh(s.start_at)} → en cours` : `${hh(s.start_at)} → ${hh(s.end_at)}${pause} · ${formatHM(durationMinutes(s))}`,
+      };
+    });
+    return { employee, bars };
+  }).filter((r) => !r.employee.archived || r.bars.length);
+  return { from: Math.max(0, from), to: Math.min(1440 * 2, to), rows };
+}
+
+export function defaultSignMessage(monthKey) {
+  const [y, m] = keyParts(monthKey);
+  return `Salut à tous, merci de vérifier et signer vos heures de ${MONTH_NAMES[m - 1]} ${y} sur le site. Didier`;
+}
+
+export function whatsappLink(message, url) {
+  return `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
 }

@@ -1,4 +1,4 @@
-// Onglet Journée de la page Didier : frise des services d'une journée (6h → 6h).
+// Onglet Journée de la page Didier : frise des services d'une journée (0h → 4h le lendemain).
 import { dayTimeline, parisDateKey } from './logic.js';
 
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short' });
@@ -6,9 +6,9 @@ const addDays = (key, n) => {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };
-/** Journée de travail en cours : avant 6h du matin, c'est encore la veille. */
-const workDayKey = () => parisDateKey(new Date(Date.now() - 6 * 3600000).toISOString());
-const hourLabel = (min) => `${(6 + Math.floor(min / 60)) % 24}h`;
+/** Journée de travail en cours : avant 4h du matin, c'est encore la soirée de la veille. */
+const workDayKey = () => parisDateKey(new Date(Date.now() - 4 * 3600000).toISOString());
+const hourLabel = (min) => `${Math.floor(min / 60) % 24}h`;
 
 export function initDay({ db, $, safely, escapeHtml, openShiftDialog, panels, BOSS }) {
   const day = { key: workDayKey(), req: 0, shifts: [] };
@@ -33,7 +33,7 @@ export function initDay({ db, $, safely, escapeHtml, openShiftDialog, panels, BO
     const t = dayTimeline(day.shifts, employees, key);
     const pct = (min) => ((min - t.from) / (t.to - t.from)) * 100;
     const ticks = [];
-    for (let m = t.from; m <= t.to; m += 120) ticks.push(`<span style="left:${pct(m)}%">${hourLabel(m)}</span>`);
+    for (let m = t.from; m <= t.to; m += 240) ticks.push(`<span style="left:${pct(m)}%">${hourLabel(m)}</span>`);
     $('#day-timeline').innerHTML = `
       <div class="tl-axis">${ticks.join('')}</div>
       ${t.rows.map(({ employee, bars }) => `

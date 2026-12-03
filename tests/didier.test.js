@@ -53,36 +53,37 @@ test('signatureState', () => {
   assert.equal(signatureState({ snapshot_hash: 'x' }, 'h'), 'stale');
 });
 
-test('dayTimeline : barre d’un service du soir, en minutes depuis 6h', () => {
+test('dayTimeline : barre d’un service du soir, en minutes depuis minuit', () => {
   const t = dayTimeline([sh('a', 'n', '2026-12-02T17:14:00Z', '2026-12-03T00:32:00Z', { pause_minutes: 13 })], [noe, josh], '2026-12-02');
   const bar = t.rows.find((r) => r.employee.id === 'n').bars[0];
-  assert.equal(bar.startMin, 734);
-  assert.equal(bar.endMin, 1172);
+  assert.equal(bar.startMin, 1094);
+  assert.equal(bar.endMin, 1532);
   assert.equal(bar.open, false);
   assert.equal(bar.label, '18h14 → 01h32 · pause 13 min · 7h05');
   assert.deepEqual(t.rows.find((r) => r.employee.id === 'j').bars, []);
 });
 
-test('dayTimeline : un service qui commence à 5h appartient à la veille', () => {
-  const s5 = sh('c', 'n', '2026-12-03T04:00:00Z', '2026-12-03T04:30:00Z');
-  assert.equal(dayTimeline([s5], [noe], '2026-12-02').rows[0].bars.length, 1);
-  assert.equal(dayTimeline([s5], [noe], '2026-12-03').rows[0].bars.length, 0);
+test('dayTimeline : un service appartient au jour où il commence (calendrier)', () => {
+  const s1 = sh('c', 'n', '2026-12-03T00:30:00Z', '2026-12-03T02:00:00Z'); // 1h30 → 3h le 3 déc.
+  assert.equal(dayTimeline([s1], [noe], '2026-12-02').rows[0].bars.length, 0);
+  assert.equal(dayTimeline([s1], [noe], '2026-12-03').rows[0].bars[0].startMin, 90);
 });
 
 test('dayTimeline : service en cours et pause en cours', () => {
   const now = new Date('2026-12-02T19:00:00Z'); // 20h Paris
   const t = dayTimeline([sh('d', 'n', '2026-12-02T17:14:00Z', null, { pause_started_at: '2026-12-02T18:00:00Z' })], [noe], '2026-12-02', now);
   const bar = t.rows[0].bars[0];
-  assert.equal(bar.endMin, 840);
+  assert.equal(bar.endMin, 1200);
   assert.equal(bar.open, true);
-  assert.equal(bar.pauseFromMin, 780);
+  assert.equal(bar.pauseFromMin, 1140);
   assert.equal(bar.label, '18h14 → en cours');
 });
 
-test('dayTimeline : plage par défaut 10h → 2h, élargie si besoin', () => {
-  assert.deepEqual([dayTimeline([], [noe], '2026-12-02').from, dayTimeline([], [noe], '2026-12-02').to], [240, 1200]);
-  const t = dayTimeline([sh('e', 'n', '2026-12-02T06:30:00Z', '2026-12-03T02:10:00Z')], [noe], '2026-12-02'); // 7h30 → 3h10
-  assert.deepEqual([t.from, t.to], [60, 1320]);
+test('dayTimeline : de 0h à 4h le lendemain, élargie si on finit plus tard', () => {
+  const empty = dayTimeline([], [noe], '2026-12-02');
+  assert.deepEqual([empty.from, empty.to], [0, 1680]);
+  const late = dayTimeline([sh('e', 'n', '2026-12-02T17:00:00Z', '2026-12-03T04:10:00Z')], [noe], '2026-12-02'); // jusqu'à 5h10
+  assert.deepEqual([late.from, late.to], [0, 1800]);
 });
 
 test('dayTimeline : archivé seulement s’il a travaillé ce jour-là', () => {

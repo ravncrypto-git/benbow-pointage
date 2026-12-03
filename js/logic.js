@@ -428,28 +428,28 @@ export function signatureState(signature, currentHash) {
   return signature.snapshot_hash === currentHash ? 'signed' : 'stale';
 }
 
-const DAY_START_HOUR = 6;
 const hh = (iso) => parisTime(iso).replace(':', 'h');
 
 /**
- * Frise d'une journée (de 6h à 6h le lendemain, Paris). Positions en minutes depuis 6h.
+ * Frise d'une journée (Paris) : de 0h à 4h le lendemain, élargie si un service finit plus tard.
+ * Un service appartient au jour où il commence. Positions en minutes depuis minuit.
  * Employés actifs, plus les archivés qui ont travaillé ce jour-là.
  */
 export function dayTimeline(shifts, employees, dayKey, now = new Date()) {
-  const t0 = parisLocalMs(dayKey, DAY_START_HOUR, 0);
-  const t1 = parisLocalMs(addDaysKey(dayKey, 1), DAY_START_HOUR, 0);
+  const t0 = parisLocalMs(dayKey, 0, 0);
+  const t1 = parisLocalMs(addDaysKey(dayKey, 1), 0, 0);
   const rel = (ms) => Math.round((ms - t0) / 60000);
   const mine = shifts
     .filter((s) => { const ms = new Date(s.start_at).getTime(); return ms >= t0 && ms < t1; })
     .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
-  let from = 240, to = 1200;
+  const from = 0;
+  let to = 28 * 60;
   const rows = employees.map((employee) => {
     const bars = mine.filter((s) => s.employee_id === employee.id).map((s) => {
       const open = !s.end_at;
       const startMin = rel(new Date(s.start_at).getTime());
       const endMin = Math.max(startMin, rel(open ? now.getTime() : new Date(s.end_at).getTime()));
       const pause = s.pause_minutes ? ` · pause ${s.pause_minutes} min` : '';
-      from = Math.min(from, Math.floor(startMin / 60) * 60);
       to = Math.max(to, Math.ceil(endMin / 60) * 60);
       return {
         shift: s, startMin, endMin, open,
@@ -459,7 +459,7 @@ export function dayTimeline(shifts, employees, dayKey, now = new Date()) {
     });
     return { employee, bars };
   }).filter((r) => !r.employee.archived || r.bars.length);
-  return { from: Math.max(0, from), to: Math.min(1440 * 2, to), rows };
+  return { from, to: Math.min(1440 * 2, to), rows };
 }
 
 export function defaultSignMessage(monthKey) {

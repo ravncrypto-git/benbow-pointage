@@ -97,7 +97,7 @@ L'utilisateur a choisi l'approche 1.
 
 ```
 ‹  Mardi 2 déc.  ›
-        10h   12h   14h   16h   18h   20h   22h   00h   02h
+        0h    4h    8h    12h   16h   20h   0h    4h
 Noé     ·····██████████████····················
 Josh    ··················████████████████████▶ en cours
 Eliot   (repos)
@@ -107,7 +107,7 @@ Eliot   (repos)
   - Un service en cours s'arrête à l'heure actuelle, avec la mention « en cours ».
   - Une pause en cours est hachurée à partir de `pause_started_at`.
   - Les pauses terminées n'ont pas de position (on ne stocke que leur durée) : elles sont seulement affichées en minutes.
-- Le jour va de 6h à 6h le lendemain : le bar ferme tard, donc un service de nuit reste sur sa journée. L'axe s'adapte aux services du jour, avec par défaut 10h → 02h.
+- La frise va de 0h00 à 4h le lendemain (demande de l'utilisateur), et s'élargit si un service finit plus tard. Un service appartient au jour où il commence, comme dans l'Excel. Avant 4h du matin, « Aujourd'hui » montre encore la soirée de la veille.
 - Toucher une barre ouvre la fenêtre de correction existante (modifier ou supprimer).
 - Navigation jour par jour avec ‹ ›, et un bouton « Aujourd'hui ».
 
@@ -168,7 +168,7 @@ Ce sont les écrans actuels déplacés ici, avec deux ajouts dans Employés :
 
 - `logic.js` gagne des fonctions pures, testées :
   - `timesheetSnapshot(employee, shifts, month)` ;
-  - `dayTimeline(shifts, employees, day)`, qui place les barres en minutes depuis 6h ;
+  - `dayTimeline(shifts, employees, day)`, qui place les barres en minutes depuis minuit ;
   - `signatureState(signature, currentHash)`, qui renvoie `signed | stale | none` ;
   - `whatsappLink(message, url)`.
 - `db.js` et `db-demo.js` gagnent : requêtes et signatures (lecture), appels RPC (`sb.rpc`). La démo stocke ses codes en clair dans localStorage, ce qui est sans importance pour la démo.

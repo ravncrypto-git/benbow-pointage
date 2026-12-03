@@ -91,7 +91,7 @@ Ouvre le site → Partager → **Sur l'écran d'accueil** (iPhone) ou ⋮ → **
 ## Page Didier
 Lien « Didier → » sur l'écran « Qui suis-je ? ». Le code Didier est demandé, puis la page reste ouverte
 sur cet onglet du navigateur jusqu'à « Verrouiller ». 5 codes faux de suite = 15 minutes d'attente.
-- **Journée** : une barre par employé, de l'arrivée au départ (journée de 6h à 6h). Toucher une barre pour corriger le service.
+- **Journée** : une barre par employé, de l'arrivée au départ (de 0h à 4h du matin le lendemain ; un service compte pour le jour où il commence). Toucher une barre pour corriger le service.
 - **Mois** : heures, état de la signature (✔ signé / en attente / ⚠ modifié après signature), *Fiche* Excel (avec la mention « Signé électroniquement… » si c'est signé), *Voir signée* (page à imprimer ou enregistrer en PDF), Excel de tout le monde, et **Demander les signatures**.
 - **Employés** : prénoms, couleurs, retirer/réactiver, réinitialiser le code de signature d'un employé, changer le code Didier.
 - **Historique** : qui a fait quoi (pointages, corrections, signatures, demandes).

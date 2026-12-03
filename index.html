@@ -47,6 +47,12 @@
         <button id="switch-btn" class="chip">Pas toi ? Changer</button>
       </header>
 
+      <div id="sign-banner" class="banner sign-banner" hidden>
+        <span><strong>Didier</strong> : <span id="sign-banner-text"></span></span>
+        <button id="sign-open" class="chip">Voir et signer</button>
+      </div>
+      <p id="sign-done" class="muted small center-text" hidden></p>
+
       <div id="forgot-banner" class="banner" hidden>
         <span id="forgot-text"></span>
         <button id="forgot-fix" class="chip">Corriger</button>
@@ -84,6 +90,34 @@
         <button id="add-shift" class="link">+ J'ai oublié de pointer</button>
       </div>
 
+    </section>
+
+    <!-- Signature des heures du mois -->
+    <section data-screen="sign" hidden>
+      <button class="link" data-back>← Retour</button>
+      <h1 id="sign-title" class="title"></h1>
+      <div class="card">
+        <table class="sign-table">
+          <thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="num">Pause</th><th class="num">Total</th></tr></thead>
+          <tbody id="sign-days"></tbody>
+          <tfoot><tr class="total"><td colspan="4">Total du mois</td><td class="num" id="sign-total"></td></tr></tfoot>
+        </table>
+      </div>
+      <p class="muted small">Une erreur ? Préviens Didier avant de signer.</p>
+      <p id="sign-open-warning" class="banner" hidden></p>
+      <label class="check"><input id="sign-certify" type="checkbox"> Je certifie que ces heures sont exactes</label>
+      <div class="sign-pad">
+        <canvas id="sign-canvas" aria-label="Signe ici avec le doigt"></canvas>
+        <div class="row between"><span class="muted small">Signe ici avec le doigt</span><button id="sign-clear" type="button" class="link">Effacer</button></div>
+      </div>
+      <label id="sign-pin-label">Ton code (4 chiffres)
+        <input id="sign-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      </label>
+      <label id="sign-pin2-label" hidden>Confirme ton code
+        <input id="sign-pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      </label>
+      <p id="sign-error" class="error" hidden></p>
+      <button id="sign-submit" class="btn primary" disabled>Signer</button>
     </section>
 
     <!-- Récap du mois : uniquement les heures -->

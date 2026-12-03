@@ -5,6 +5,7 @@ import {
   parisDateKey, weekDays, weekSummary, toMinute, pauseAfterResume,
 } from './logic.js';
 import { initBoss } from './boss.js';
+import { initSign } from './sign.js';
 import { notifState, enableNotifications, disableNotifications, syncServiceNotification, clearServiceNotification } from './notify.js';
 
 const db = IS_CONFIGURED ? await import('./db.js') : await import('./db-demo.js');
@@ -133,7 +134,7 @@ renderers.me = async () => {
     toast(e.message);
   }
   paintMe();
-  if (meStatus === 'ready') loadWeek();
+  if (meStatus === 'ready') { loadWeek(); refreshSign(me); }
 };
 
 // ---------- Agenda de la semaine ----------
@@ -463,6 +464,9 @@ $('#recap-month').addEventListener('change', (e) => {
   recap.monthKey = e.target.value;
   renderers.recap();
 });
+
+// ---------- Signature des heures ----------
+const { refreshSign } = initSign({ db, $, toast, escapeHtml, show, renderers, state, loadMonthShifts });
 
 // ---------- Page Didier ----------
 initBoss({ db, $, toast, safely, escapeHtml, show, renderers, openShiftDialog, state, store, K_ME, loadExportShifts });

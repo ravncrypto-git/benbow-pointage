@@ -175,6 +175,7 @@ export function initBoss(ctx) {
           const actor = escapeHtml(h.actor_name);
           if (h.action === 'vidage') return `<li>${actor} a vidé l'historique${at}</li>`;
           if (h.action === 'signature') return `<li>${actor} a signé ses heures de ${escapeHtml(monthLabel(h.details?.month))}${at}</li>`;
+          if (h.action === 'annulation') return `<li>${actor} a annulé la demande de signature${h.details?.month ? ` de ${escapeHtml(monthLabel(h.details.month))}` : ''}${at}</li>`;
           if (h.action === 'demande') return `<li>${actor} a demandé les signatures de ${escapeHtml(monthLabel(h.details?.month))}${at}</li>`;
           return `<li>${actor} ${escapeHtml(ACTION_LABEL[h.action] || h.action)} ${escapeHtml(who)}${when}${at}</li>`;
         }).join('')
@@ -191,7 +192,7 @@ export function initBoss(ctx) {
   });
 
   initDay({ ...ctx, panels, BOSS });
-  initMonth({ ...ctx, panels, BOSS });
+  initMonth({ ...ctx, panels, BOSS, bossPin });
   return { panels, bossPin, BOSS };
 }
 

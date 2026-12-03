@@ -210,3 +210,20 @@ revoke all on function pin_status(text), check_boss_pin(text), set_boss_pin(text
   reset_employee_pin(text, uuid), sign_month(uuid, text, text, jsonb, numeric, text, text, text) from public;
 grant execute on function pin_status(text), check_boss_pin(text), set_boss_pin(text, text),
   reset_employee_pin(text, uuid), sign_month(uuid, text, text, jsonb, numeric, text, text, text) to anon;
+
+-- ======== Annulation des demandes (identique à migration-annulation.sql) ========
+create or replace function cancel_signature_requests(p_boss_pin text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_err text := _verify_pin('boss', p_boss_pin);
+  v_month text;
+begin
+  if v_err is not null then return jsonb_build_object('ok', false, 'error', v_err); end if;
+  select month into v_month from signature_requests order by created_at desc limit 1;
+  delete from signature_requests where true;
+  insert into history (actor_name, action, details) values ('Didier', 'annulation', jsonb_build_object('month', v_month));
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function cancel_signature_requests(text) from public;
+grant execute on function cancel_signature_requests(text) to anon;

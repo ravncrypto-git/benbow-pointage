@@ -37,6 +37,17 @@ test('demandes de signature', async () => {
   assert.equal((await db.listHistory())[0].action, 'demande');
 });
 
+test('annulation des demandes (code Didier requis)', async () => {
+  await db.createSignatureRequest('2026-11', 'test', 'Didier');
+  await assert.rejects(db.cancelSignatureRequests('mauvais1'), /Code incorrect\./);
+  assert.notEqual(await db.latestSignatureRequest(), null);
+  await db.cancelSignatureRequests('didier123');
+  assert.equal(await db.latestSignatureRequest(), null);
+  const h = (await db.listHistory())[0];
+  assert.equal(h.action, 'annulation');
+  assert.equal(h.details.month, '2026-11');
+});
+
 // En dernier : le blocage dure 15 minutes.
 test('code Didier : bon, mauvais, blocage après 5 erreurs', async () => {
   assert.equal(await db.pinStatus('boss'), true);

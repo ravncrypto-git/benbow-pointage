@@ -103,14 +103,14 @@ Pour le remettre à zéro en cas d'oubli : Supabase → SQL Editor →
 ## Signature des heures
 1. Didier → Mois → **Demander les signatures** : il choisit le mois, écrit son message, puis peut le partager sur WhatsApp.
 2. Chaque employé voit le message en haut de sa page → **Voir et signer** : le détail de ses heures, la case « Je certifie… », sa signature au doigt et son **code à 4 chiffres** (choisi à sa première signature).
-3. Didier voit qui a signé. Si une heure est modifiée après la signature, elle passe en « ⚠ modifié » et l'employé doit signer à nouveau.
+3. Didier voit qui a signé. Une demande envoyée par erreur s'annule dans l'onglet Mois → « Annuler la demande » (les signatures déjà faites restent). Si une heure est modifiée après la signature, elle passe en « ⚠ modifié » et l'employé doit signer à nouveau.
 
 Ce qui rend la signature solide : le code est vérifié par Supabase (le site ne peut pas le lire),
 les heures signées et la signature sont figées avec la date, et une signature ne peut être ni modifiée ni
 effacée depuis le site. C'est une signature électronique simple (règlement européen eIDAS).
 Si un employé a oublié son code : Didier → Employés → « Réinitialiser le code ».
 
-Installation : coller une fois `supabase/migration-signatures.sql` dans Supabase → SQL Editor → Run.
+Installation : coller une fois `supabase/migration-signatures.sql` puis `supabase/migration-annulation.sql` dans Supabase → SQL Editor → Run.
 
 ## Développement
 ```bash

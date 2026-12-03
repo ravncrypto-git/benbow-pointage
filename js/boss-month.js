@@ -5,7 +5,7 @@ import {
 } from './logic.js';
 import { downloadMonthExcel, downloadTimesheet, openSignedSheet } from './export.js';
 
-export function initMonth({ db, $, toast, safely, escapeHtml, loadExportShifts, panels, BOSS }) {
+export function initMonth({ db, $, toast, safely, escapeHtml, loadExportShifts, panels, BOSS, bossPin }) {
   const month = { key: defaultSignMonth(), loadedKey: null, req: 0, employees: [], shifts: [], rows: [] };
   const xlsxReady = () => {
     if (window.XLSX) return true;
@@ -13,7 +13,27 @@ export function initMonth({ db, $, toast, safely, escapeHtml, loadExportShifts, 
     return false;
   };
 
+  /** Bandeau « Demande en cours » avec le bouton Annuler. */
+  async function paintCurrentRequest() {
+    const r = await db.latestSignatureRequest().catch(() => null);
+    $('#request-current').hidden = !r;
+    if (r) {
+      $('#request-current-text').textContent = `Demande en cours : heures de ${monthName(r.month)}, envoyée le ${parisDateFr(r.created_at)} à ${parisTime(r.created_at).replace(':', 'h')}.`;
+    }
+  }
+
+  $('#request-cancel-btn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled || !confirm('Annuler la demande de signature ? Le message disparaîtra chez tout le monde. Les signatures déjà faites sont gardées.')) return;
+    btn.disabled = true;
+    const done = await safely(async () => { await db.cancelSignatureRequests(bossPin()); return true; });
+    btn.disabled = false;
+    if (done) toast('Demande annulée');
+    paintCurrentRequest();
+  });
+
   panels.month = async () => {
+    paintCurrentRequest();
     const token = ++month.req;
     const key = month.key;
     month.loadedKey = null;
@@ -103,7 +123,7 @@ export function initMonth({ db, $, toast, safely, escapeHtml, loadExportShifts, 
     if (e.target.value) $('#request-message').value = defaultSignMessage(e.target.value);
   });
   $('#request-cancel').addEventListener('click', () => dlg.close());
-  $('#request-close').addEventListener('click', () => dlg.close());
+  $('#request-close').addEventListener('click', () => { dlg.close(); paintCurrentRequest(); });
 
   let sending = false;
   $('#request-form').addEventListener('submit', async (e) => {
@@ -127,3 +147,6 @@ export function initMonth({ db, $, toast, safely, escapeHtml, loadExportShifts, 
     }
   });
 }
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function monthName(key) { const [y, m] = key.split('-').map(Number); return `${MONTHS[m - 1]} ${y}`; }

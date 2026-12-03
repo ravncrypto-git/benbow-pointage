@@ -193,3 +193,11 @@ export async function createSignatureRequest(month, message, actorName) {
   log(actorName, 'demande', null, { month }); save();
   return clone(r);
 }
+export async function cancelSignatureRequests(bossPin) {
+  await simulate('cancelSignatureRequests');
+  orThrow(verifyPin('boss', bossPin));
+  const m = load();
+  const last = m.requests[m.requests.length - 1];
+  m.requests = [];
+  log('Didier', 'annulation', null, { month: last?.month ?? null }); save();
+}

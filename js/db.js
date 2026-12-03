@@ -147,3 +147,7 @@ export async function createSignatureRequest(month, message, actorName) {
   await log(actorName, 'demande', null, { month });
   return r;
 }
+/** Retire toutes les demandes de signature (le bandeau disparaît chez tout le monde). Code Didier requis. */
+export async function cancelSignatureRequests(bossPin) {
+  await rpc('cancel_signature_requests', { p_boss_pin: bossPin });
+}
